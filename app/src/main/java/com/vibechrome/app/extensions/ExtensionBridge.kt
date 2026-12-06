@@ -1,6 +1,9 @@
 package com.vibechrome.app.extensions
 
 import android.webkit.JavascriptInterface
+import com.vibechrome.app.diagnostics.DiagnosticCategory
+import com.vibechrome.app.diagnostics.DiagnosticLevel
+import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.extensions.model.ContentScriptDef
 import com.vibechrome.app.extensions.model.InstalledExtension
 import org.json.JSONArray
@@ -36,6 +39,7 @@ class ExtensionBridge(
 
     @JavascriptInterface
     fun runtimeSendMessage(extId: String, msgJson: String): String {
+        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "Bridge[$extId] runtime.sendMessage : ${msgJson.take(120)}")
         val envelope = runCatching { org.json.JSONObject(msgJson) }.getOrNull() ?: org.json.JSONObject()
         val contextId = envelope.optString("contextId", "unknown")
         val payload = envelope.optJSONObject("payload")?.toString() ?: envelope.toString()
@@ -51,16 +55,21 @@ class ExtensionBridge(
     fun tabsQuery(): String = tabs.queryTabs()
 
     @JavascriptInterface
-    fun tabsCreate(propsJson: String): String = tabs.createTab(propsJson)
+    fun tabsCreate(propsJson: String): String {
+        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "Bridge tabs.create : ${propsJson.take(120)}")
+        return tabs.createTab(propsJson)
+    }
 
     @JavascriptInterface
     fun tabsSendMessage(extId: String, tabId: String, msgJson: String): String {
+        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "Bridge[$extId] tabs.sendMessage -> onglet $tabId")
         tabs.sendMessageToTab(tabId.toLongOrNull() ?: -1L, msgJson, extId)
         return "null"
     }
 
     @JavascriptInterface
     fun tabsExecuteScript(extId: String, tabId: String, file: String): String {
+        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "Bridge[$extId] tabs.executeScript ('$file') sur onglet $tabId")
         val code = engine.readExtensionFile(extId, file) ?: return "null"
         tabs.executeScriptInTab(tabId.toLongOrNull() ?: -1L, code)
         return "null"
@@ -68,11 +77,13 @@ class ExtensionBridge(
 
     @JavascriptInterface
     fun addWebRequestFilter(extId: String, filterJson: String) {
+        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "Bridge[$extId] webRequest filter ajouté")
         engine.addWebRequestFilter(extId, filterJson)
     }
 
     @JavascriptInterface
     fun updateDynamicRules(extId: String, optsJson: String) {
+        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "Bridge[$extId] updateDynamicRules")
         engine.updateDynamicRules(extId, optsJson)
     }
 

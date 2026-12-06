@@ -20,6 +20,7 @@ import com.vibechrome.app.ui.browser.BrowserScreen
 import com.vibechrome.app.ui.browser.BrowserViewModel
 import com.vibechrome.app.ui.extensions.ExtensionPopupSheet
 import com.vibechrome.app.ui.screens.BookmarksScreen
+import com.vibechrome.app.ui.screens.DiagnosticScreen
 import com.vibechrome.app.ui.screens.DownloadsScreen
 import com.vibechrome.app.ui.screens.ExtensionsScreen
 import com.vibechrome.app.ui.screens.HistoryScreen
@@ -89,6 +90,7 @@ fun VibeChromeRoot() {
                 mainVm = mainVm,
                 onClose = { mainVm.backToBrowser() }
             )
+            Screen.DIAGNOSTIC -> DiagnosticScreen(onClose = { mainVm.backToBrowser() })
         }
 
         popupExtId?.let { extId ->

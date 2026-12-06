@@ -2,6 +2,9 @@ package com.vibechrome.app.extensions
 
 import android.content.Context
 import android.net.Uri
+import com.vibechrome.app.diagnostics.DiagnosticCategory
+import com.vibechrome.app.diagnostics.DiagnosticLevel
+import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.extensions.model.ContentScriptDef
 import com.vibechrome.app.extensions.model.ExtensionFormat
 import com.vibechrome.app.extensions.model.InstalledExtension
@@ -48,17 +51,37 @@ class HybridExtensionEngine(private val context: Context) {
             root.listFiles { f -> f.isDirectory }?.forEach { dir ->
                 val manifestFile = File(dir, "manifest.json")
                 if (manifestFile.isFile) {
-                    runCatching { parseManifest(dir, manifestFile.readText()) }.getOrNull()?.let { list += it }
+                    runCatching { parseManifest(dir, manifestFile.readText()) }
+                        .onSuccess { list += it }
+                        .onFailure { e ->
+                            DiagnosticLogger.log(
+                                DiagnosticCategory.EXTENSIONS,
+                                DiagnosticLevel.ERROR,
+                                "manifest.json illisible (${dir.name}) : ${e.message}"
+                            )
+                        }
                 }
             }
         }
         _extensions.value = list
+        if (list.isNotEmpty()) {
+            DiagnosticLogger.log(
+                DiagnosticCategory.EXTENSIONS,
+                DiagnosticLevel.INFO,
+                "${list.size} extension(s) chargée(s), ${list.count { it.enabled }} active(s)"
+            )
+        }
     }
 
     private fun isEnabled(id: String): Boolean = enabledFlagPrefs.getBoolean(id, true)
 
     fun setEnabled(id: String, enabled: Boolean) {
         enabledFlagPrefs.edit().putBoolean(id, enabled).apply()
+        DiagnosticLogger.log(
+            DiagnosticCategory.EXTENSIONS,
+            DiagnosticLevel.INFO,
+            "Extension $id ${if (enabled) "activée" else "désactivée"}"
+        )
         reload()
     }
 
@@ -112,7 +135,18 @@ class HybridExtensionEngine(private val context: Context) {
             manifestRoot.copyRecursively(target, overwrite = true)
             tempDir.deleteRecursively()
             reload()
+            DiagnosticLogger.log(
+                DiagnosticCategory.EXTENSIONS,
+                DiagnosticLevel.INFO,
+                "Extension installée depuis l'archive : ${installed.name} (${installed.format})"
+            )
             get(installed.id) ?: installed
+        }.onFailure { e ->
+            DiagnosticLogger.log(
+                DiagnosticCategory.EXTENSIONS,
+                DiagnosticLevel.ERROR,
+                "Échec d'installation (archive) : ${e.message}"
+            )
         }
     }
 
@@ -136,7 +170,18 @@ class HybridExtensionEngine(private val context: Context) {
             manifestRoot.copyRecursively(target, overwrite = true)
             tempDir.deleteRecursively()
             reload()
+            DiagnosticLogger.log(
+                DiagnosticCategory.EXTENSIONS,
+                DiagnosticLevel.INFO,
+                "Extension installée depuis le dossier : ${installed.name} (${installed.format})"
+            )
             get(installed.id) ?: installed
+        }.onFailure { e ->
+            DiagnosticLogger.log(
+                DiagnosticCategory.EXTENSIONS,
+                DiagnosticLevel.ERROR,
+                "Échec d'installation (dossier) : ${e.message}"
+            )
         }
     }
 
@@ -184,9 +229,15 @@ class HybridExtensionEngine(private val context: Context) {
     }
 
     fun delete(extId: String) {
+        val name = get(extId)?.name ?: extId
         File(extensionsRoot, extId).deleteRecursively()
         storage.clear(extId)
         enabledFlagPrefs.edit().remove(extId).apply()
+        DiagnosticLogger.log(
+            DiagnosticCategory.EXTENSIONS,
+            DiagnosticLevel.INFO,
+            "Extension supprimée : $name"
+        )
         reload()
     }
 

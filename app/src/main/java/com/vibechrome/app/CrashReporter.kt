@@ -1,6 +1,9 @@
 package com.vibechrome.app
 
 import android.content.Context
+import com.vibechrome.app.diagnostics.DiagnosticCategory
+import com.vibechrome.app.diagnostics.DiagnosticLevel
+import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.ui.screens.BuildInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +24,14 @@ object CrashReporter {
     fun install(context: Context) {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching { save(context, throwable) }
+            runCatching {
+                save(context, throwable)
+                DiagnosticLogger.log(
+                    DiagnosticCategory.SYSTEM,
+                    DiagnosticLevel.ERROR,
+                    "Crash : ${throwable.message ?: throwable.javaClass.simpleName}"
+                )
+            }
             previous?.uncaughtException(thread, throwable)
         }
         load(context)
@@ -54,5 +64,6 @@ object CrashReporter {
         if (trace.isBlank()) return
         val message = trace.lineSequence().firstOrNull()?.take(120) ?: "Erreur inconnue"
         mutableReport.value = Report(message = message, stackTrace = trace, timestamp = file.lastModified())
+        DiagnosticLogger.log(DiagnosticCategory.SYSTEM, DiagnosticLevel.ERROR, "Crash précédent restauré : $message")
     }
 }

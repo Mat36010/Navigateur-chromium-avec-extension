@@ -1,7 +1,6 @@
 package com.vibechrome.app.ui.screens
 
 import android.content.Context
-import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.vibechrome.app.data.prefs.AvailableLanguages
+import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.data.prefs.ThemeMode
 import com.vibechrome.app.data.repo.ClearPeriod
 import com.vibechrome.app.ui.MainViewModel
@@ -65,6 +65,10 @@ fun SettingsScreen(
     onClose: () -> Unit
 ) {
     val settings by settingsVm.settings.collectAsState()
+    val context = LocalContext.current
+    var developerMode by remember {
+        mutableStateOf(DiagnosticLogger.isDeveloperMode(context))
+    }
     var section by remember { mutableStateOf(SettingsSection.ROOT) }
 
     var clearDialog by remember { mutableStateOf(false) }
@@ -100,6 +104,14 @@ fun SettingsScreen(
     ) { padding ->
         when (section) {
             SettingsSection.ROOT -> LazyColumn(modifier = Modifier.padding(padding)) {
+                if (developerMode) {
+                    item {
+                        SettingsEntry(
+                            "Diagnostic & Outils développeur",
+                            "Journal temps réel, mémoire, WebView"
+                        ) { mainVm.open(com.vibechrome.app.ui.Screen.DIAGNOSTIC) }
+                    }
+                }
                 item { SettingsEntry("Moteur de recherche", settings.searchEngine().name) { section = SettingsSection.SEARCH } }
                 item { SettingsEntry("Page d'accueil", settings.homepageUrl) { section = SettingsSection.HOMEPAGE } }
                 item { SettingsEntry("Langue", AvailableLanguages.forCode(settings.language).label) { section = SettingsSection.LANGUAGE } }
@@ -239,7 +251,13 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsSection.ABOUT -> AboutSection()
+            SettingsSection.ABOUT -> AboutSection(
+                onDeveloperModeActivated = {
+                    DiagnosticLogger.setDeveloperMode(context, true)
+                    developerMode = true
+                    mainVm.open(com.vibechrome.app.ui.Screen.DIAGNOSTIC)
+                }
+            )
         }
     }
 
@@ -296,100 +314,34 @@ private fun HomepageSection(settingsVm: SettingsViewModel, settings: com.vibechr
 }
 
 @Composable
-private fun AboutSection() {
-    val context = LocalContext.current
-    val app = context.applicationContext as com.vibechrome.app.VibeChromeApp
+private fun AboutSection(onDeveloperModeActivated: () -> Unit) {
     var clicks by remember { mutableIntStateOf(0) }
-    var devDialog by remember { mutableStateOf(false) }
+    var activated by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.padding(16.dp)) {
         Text(
             text = "VibeChrome ${BuildInfo.VERSION_NAME} (${BuildInfo.VERSION_CODE})",
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.clickable {
+                if (activated) return@clickable
                 clicks += 1
                 if (clicks >= 5) {
-                    devDialog = true
-                    clicks = 0
+                    activated = true
+                    onDeveloperModeActivated()
                 }
             }
         )
         Text(
-            "Navigateur Android natif avec moteur d'extensions hybride Chrome + Firefox.",
+            when {
+                activated -> "Mode développeur activé — ouverture du diagnostic…"
+                clicks > 0 -> "Encore ${5 - clicks} clic(s) pour activer le mode développeur"
+                else -> "Navigateur Android natif avec moteur d'extensions hybride Chrome + Firefox."
+            },
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (clicks > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp)
         )
     }
-
-    if (devDialog) {
-        DiagnosticsPanel(
-            app = app,
-            context = context,
-            onClose = { devDialog = false }
-        )
-    }
-}
-
-@Composable
-private fun DiagnosticsPanel(
-    app: com.vibechrome.app.VibeChromeApp,
-    context: android.content.Context,
-    onClose: () -> Unit
-) {
-    val logEntries by com.vibechrome.app.browser.DiagnosticsLog.entries.collectAsState()
-
-    fun deviceInfo(): String = buildString {
-        appendLine("VibeChrome ${BuildInfo.VERSION_NAME} (${BuildInfo.VERSION_CODE})")
-        appendLine("Appareil : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
-        appendLine("Android : ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
-        appendLine("WebView : ${WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"}")
-        val activityManager = context.getSystemService(android.app.Activity::class.java) as? android.app.ActivityManager
-        if (activityManager != null) {
-            val memoryInfo = android.app.ActivityManager.MemoryInfo()
-            activityManager.getMemoryInfo(memoryInfo)
-            appendLine("Mémoire libre : ${memoryInfo.availMem / (1024 * 1024)} Mo / ${memoryInfo.totalMem / (1024 * 1024)} Mo")
-        }
-        appendLine("Onglets ouverts : ${app.tabManager.tabs.size}")
-        appendLine("Extensions installées : ${app.extensionEngine.extensions.value.size}")
-        appendLine("Extensions actives : ${app.extensionEngine.activeExtensions().size}")
-        appendLine("Package : ${context.packageName}")
-    }
-
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text("Diagnostic") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                deviceInfo().lineSequence().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-                Spacer(Modifier.height(12.dp))
-                Text("Journal récent (${logEntries.size})", style = MaterialTheme.typography.titleSmall)
-                Spacer(Modifier.height(4.dp))
-                if (logEntries.isEmpty()) {
-                    Text("Aucun événement enregistré.", style = MaterialTheme.typography.bodySmall)
-                } else {
-                    logEntries.take(50).forEach { entry ->
-                        Text(
-                            "[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(entry.timestamp))}] ${entry.kind} - ${entry.message}",
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Row {
-                TextButton(onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    val logText = deviceInfo() + "\n\n" + com.vibechrome.app.browser.DiagnosticsLog.dump()
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("VibeChrome diagnostic", logText))
-                }) { Text("Copier") }
-                TextButton(onClick = { com.vibechrome.app.browser.DiagnosticsLog.clear() }) { Text("Effacer le journal") }
-                TextButton(onClick = onClose) { Text("Fermer") }
-            }
-        }
-    )
 }
 
 @Composable

@@ -23,6 +23,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.vibechrome.app.data.prefs.AvailableLanguages
 import com.vibechrome.app.data.prefs.BrowserSettings
+import com.vibechrome.app.diagnostics.DiagnosticCategory
+import com.vibechrome.app.diagnostics.DiagnosticLevel
+import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.data.repo.HistoryRepository
 import com.vibechrome.app.data.repo.DownloadRepository
 import com.vibechrome.app.extensions.ChromeBridgeJs
@@ -212,13 +215,16 @@ class TabManager(
                     patterns.isNotEmpty() && blocker.shouldBlock(urlToCheck, patterns)
                 }
                 if (blocked) {
-                    DiagnosticsLog.log("BLOQU\u00c9", urlToCheck)
+                    DiagnosticLogger.log(DiagnosticCategory.NETWORK, DiagnosticLevel.WARN, "URL bloquée : $urlToCheck")
                     return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 }
                 return null
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                if (url != tab.url && !isReload) {
+                    DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Navigation : $url")
+                }
                 tab.url = url
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
@@ -230,7 +236,7 @@ class TabManager(
                 error: WebResourceError
             ) {
                 if (request.isForMainFrame) {
-                    DiagnosticsLog.log("ERREUR", "${error.description} - ${request.url}")
+                    DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.ERROR, "${error.description} - ${request.url}")
                 }
             }
 
@@ -240,8 +246,27 @@ class TabManager(
                 errorResponse: WebResourceResponse
             ) {
                 if (request.isForMainFrame) {
-                    DiagnosticsLog.log("HTTP ${errorResponse.statusCode}", request.url.toString())
+                    DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.WARN, "HTTP ${errorResponse.statusCode} - ${request.url}")
                 }
+            }
+
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: android.webkit.RenderProcessGoneDetail
+            ): Boolean {
+                DiagnosticLogger.log(
+                    DiagnosticCategory.WEBVIEW,
+                    DiagnosticLevel.ERROR,
+                    "Processus de rendu interrompu (crash=${detail.didCrash()}) sur ${tab.url}"
+                )
+                tab.webView = null
+                tabsVersion++
+                runCatching { view.destroy() }
+                mainHandler.post {
+                    val rebuilt = ensureWebView(tab)
+                    rebuilt.loadUrl(tab.url, dntHeaders())
+                }
+                return true
             }
         }
     }
@@ -301,24 +326,26 @@ class TabManager(
                 def.js.forEach { file ->
                     val code = engine.readExtensionFile(ext.id, file)
                     if (code == null) {
-                        DiagnosticsLog.log("INJECTION", "${ext.name} : fichier JS illisible '$file'")
+                        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.ERROR, "${ext.name} : fichier JS illisible '$file'")
                     } else {
                         try {
                             view.evaluateJavascript(wrapUserCode(ext.id, code), null)
+                            DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "${ext.name} : JS '$file' injecté ($runAt)")
                         } catch (e: Exception) {
-                            DiagnosticsLog.log("INJECTION", "${ext.name} : échec JS '$file' - ${e.message}")
+                            DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.ERROR, "${ext.name} : échec JS '$file' - ${e.message}")
                         }
                     }
                 }
                 def.css.forEach { file ->
                     val css = engine.readExtensionFile(ext.id, file)
                     if (css == null) {
-                        DiagnosticsLog.log("INJECTION", "${ext.name} : fichier CSS illisible '$file'")
+                        DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.ERROR, "${ext.name} : fichier CSS illisible '$file'")
                     } else {
                         try {
                             view.evaluateJavascript(injectCss(css), null)
+                            DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.INFO, "${ext.name} : CSS '$file' injecté ($runAt)")
                         } catch (e: Exception) {
-                            DiagnosticsLog.log("INJECTION", "${ext.name} : échec CSS '$file' - ${e.message}")
+                            DiagnosticLogger.log(DiagnosticCategory.EXTENSIONS, DiagnosticLevel.ERROR, "${ext.name} : échec CSS '$file' - ${e.message}")
                         }
                     }
                 }
@@ -360,6 +387,11 @@ class TabManager(
         tab.desktopMode = !tab.desktopMode
         tab.webView?.settings?.userAgentString =
             if (tab.desktopMode) DESKTOP_USER_AGENT else WebSettings.getDefaultUserAgent(context)
+        DiagnosticLogger.log(
+            DiagnosticCategory.WEBVIEW,
+            DiagnosticLevel.INFO,
+            "User-Agent ${if (tab.desktopMode) "bureau" else "mobile"} activé"
+        )
         tab.webView?.reload()
     }
 

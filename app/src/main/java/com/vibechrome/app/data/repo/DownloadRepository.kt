@@ -3,6 +3,9 @@ package com.vibechrome.app.data.repo
 import android.app.DownloadManager
 import android.content.Context
 import android.os.Environment
+import com.vibechrome.app.diagnostics.DiagnosticCategory
+import com.vibechrome.app.diagnostics.DiagnosticLevel
+import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.data.db.DownloadDao
 import com.vibechrome.app.data.db.DownloadEntity
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +16,8 @@ class DownloadRepository(
     private val context: Context,
     private val downloadDao: DownloadDao
 ) {
+
+    private val lastStatuses = HashMap<Long, String>()
 
     fun observeAll() = downloadDao.observeAll()
 
@@ -35,6 +40,11 @@ class DownloadRepository(
             manager.enqueue(fallback)
         }
 
+        DiagnosticLogger.log(
+            DiagnosticCategory.DOWNLOADS,
+            DiagnosticLevel.INFO,
+            "Téléchargement démarré : $fileName"
+        )
         downloadDao.insert(
             DownloadEntity(
                 downloadId = downloadId,
@@ -70,6 +80,16 @@ class DownloadRepository(
                     DownloadManager.STATUS_FAILED -> "ÉCHEC"
                     DownloadManager.STATUS_PAUSED -> "EN PAUSE"
                     else -> "EN_COURS"
+                }
+                if (lastStatuses[downloadId] != label) {
+                    lastStatuses[downloadId] = label
+                    val level = when (label) {
+                        "ÉCHEC" -> DiagnosticLevel.ERROR
+                        "TERMINÉ" -> DiagnosticLevel.INFO
+                        "EN PAUSE" -> DiagnosticLevel.WARN
+                        else -> DiagnosticLevel.INFO
+                    }
+                    DiagnosticLogger.log(DiagnosticCategory.DOWNLOADS, level, "Téléchargement $downloadId : $label ($progress%)")
                 }
                 downloadDao.updateStatus(downloadId, label, progress)
             }
