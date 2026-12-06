@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.4",
-  "versionCode": 20,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.4.apk",
-  "notes": "Recherche de mises à jour intégrée : manuelle dans Paramètres > À propos de VibeChrome, et vérification automatique au lancement de l'app."
+  "versionName": "0.3.5",
+  "versionCode": 21,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.5.apk",
+  "notes": "Ré-ajout du glisser-pour-actualiser (pull-to-refresh) sur les pages web."
 }
