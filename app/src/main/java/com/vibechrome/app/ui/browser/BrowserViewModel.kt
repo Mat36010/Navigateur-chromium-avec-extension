@@ -51,6 +51,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     fun currentTab(): TabState? = tabManager.currentTab
 
+    var omniboxFocusTick by mutableStateOf(0)
+
+    fun focusOmniboxForSearch() {
+        omniboxText = ""
+        omniboxFocusTick++
+    }
+
     fun onOmniboxChange(value: String) {
         omniboxText = value
     }

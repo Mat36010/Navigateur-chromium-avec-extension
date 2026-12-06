@@ -173,6 +173,13 @@ fun ChromeOmnibox(
     val browserSettings by browserVm.settings.collectAsState()
     val bookmarked = browserVm.isCurrentTabBookmarked()
     val focusManager = LocalFocusManager.current
+    val omniboxFocusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(browserVm.omniboxFocusTick) {
+        if (browserVm.omniboxFocusTick > 0) {
+            runCatching { omniboxFocusRequester.requestFocus() }
+        }
+    }
 
     Row(
         modifier = Modifier
@@ -218,7 +225,7 @@ fun ChromeOmnibox(
         OutlinedTextField(
             value = browserVm.omniboxText,
             onValueChange = { browserVm.onOmniboxChange(it) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).focusRequester(omniboxFocusRequester),
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             placeholder = { Text("Rechercher ou saisir une URL") },
