@@ -5,12 +5,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibechrome.app.data.prefs.ThemeMode
@@ -83,6 +87,11 @@ fun VibeChromeRoot() {
             )
         }
 
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+        ) {
         when (screen) {
             Screen.BROWSER -> BrowserScreen(
                 browserVm = browserVm,
@@ -124,6 +133,7 @@ fun VibeChromeRoot() {
                 engine = app.extensionEngine,
                 onDismiss = { mainVm.closeExtensionPopup() }
             )
+        }
         }
     }
 }
