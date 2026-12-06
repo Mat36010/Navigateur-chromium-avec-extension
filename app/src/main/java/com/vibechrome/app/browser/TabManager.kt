@@ -241,6 +241,7 @@ class TabManager(
                 tab.url = url
                 tab.progress = 10
                 injectForPage(view, url, runAt = "document_start")
+                if (url.startsWith("http")) view.evaluateJavascript(EMBEDDED_BANNER_JS, null)
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -251,9 +252,11 @@ class TabManager(
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
                 injectForPage(view, url, runAt = "document_end")
+                if (url.startsWith("http")) view.evaluateJavascript(EMBEDDED_BANNER_JS, null)
                 mainHandler.postDelayed({
                     injectForPage(view, url, runAt = "document_end")
                     injectForPage(view, url, runAt = "document_idle")
+                    if (url.startsWith("http")) view.evaluateJavascript(EMBEDDED_BANNER_JS, null)
                 }, 250)
                 if (!tab.isPrivate && url.startsWith("http")) {
                     val pageTitle = view.title ?: url
@@ -621,6 +624,41 @@ class TabManager(
 
     companion object {
         const val START_PAGE_URL = "about:vibechrome-start"
+
+        val EMBEDDED_BANNER_JS = """
+            (function() {
+              if (window.__vibeAntiBanner) return;
+              window.__vibeAntiBanner = true;
+              var rx = /(navigateur\s+int\u00e9gr\u00e9|navigateur\s+de\s+l'application|in[-\s]?app\s+browser|embedded\s+browser|open\s+in\s+the?\s*app|open\s+in\s+browser|ouvr(ez|ir)\s+dans\s+l'application|ouvr(ez|ir)\s+dans\s+le\s+navigateur|t\u00e9l\u00e9chargez\s+l'application|get\s+the\s+app|use\s+the\s+app)/i;
+              var keyRx = /(smartbanner|smart[-_]?banner|app[-_]?banner|open[-_]?app|in[-_]?app|deeplink|deep[-_]?link|mobile[-_]?banner|install[-_]?banner|pwa[-_]?banner)/i;
+              function scan() {
+                try {
+                  var byKey = document.querySelectorAll('[class],[id]');
+                  for (var i = 0; i < byKey.length; i++) {
+                    var el = byKey[i];
+                    var key = (el.getAttribute('class') || '') + ' ' + (el.getAttribute('id') || '');
+                    if (keyRx.test(key)) {
+                      var s = getComputedStyle(el);
+                      if (s.position === 'fixed' || s.position === 'sticky' || el.offsetHeight > 0) {
+                        el.style.setProperty('display', 'none', 'important');
+                      }
+                    }
+                  }
+                  var nodes = document.querySelectorAll('div,section,aside,header,a,button,span,p');
+                  for (var j = 0; j < nodes.length; j++) {
+                    var n = nodes[j];
+                    if (n.childElementCount > 3) continue;
+                    var t = (n.textContent || '').trim();
+                    if (t.length > 0 && t.length < 220 && rx.test(t)) {
+                      n.style.setProperty('display', 'none', 'important');
+                    }
+                  }
+                } catch (e) {}
+              }
+              scan();
+              [400, 1200, 3000, 6000, 10000].forEach(function(d) { setTimeout(scan, d); });
+            })();
+        """.trimIndent()
         const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
