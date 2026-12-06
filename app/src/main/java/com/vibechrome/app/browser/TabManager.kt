@@ -12,6 +12,7 @@ import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
@@ -20,6 +21,7 @@ import android.webkit.WebViewClient
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.vibechrome.app.data.prefs.AvailableLanguages
 import com.vibechrome.app.data.prefs.BrowserSettings
 import com.vibechrome.app.data.repo.HistoryRepository
 import com.vibechrome.app.data.repo.DownloadRepository
@@ -202,16 +204,16 @@ class TabManager(
                 request: WebResourceRequest
             ): WebResourceResponse? {
                 val settings = settingsProvider()
-                if (settings.trackerBlocking) {
-                    val blocked = blocker.shouldBlock(request.url.toString(), engine.blockedUrlPatterns())
-                    if (blocked) {
-                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
-                    }
+                val urlToCheck = request.url.toString()
+                val blocked = if (settings.trackerBlocking) {
+                    blocker.shouldBlock(urlToCheck, engine.blockedUrlPatterns())
                 } else {
                     val patterns = engine.blockedUrlPatterns()
-                    if (patterns.isNotEmpty() && blocker.shouldBlock(request.url.toString(), patterns)) {
-                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
-                    }
+                    patterns.isNotEmpty() && blocker.shouldBlock(urlToCheck, patterns)
+                }
+                if (blocked) {
+                    DiagnosticsLog.log("BLOQU\u00c9", urlToCheck)
+                    return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 }
                 return null
             }
@@ -220,6 +222,26 @@ class TabManager(
                 tab.url = url
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError
+            ) {
+                if (request.isForMainFrame) {
+                    DiagnosticsLog.log("ERREUR", "${error.description} - ${request.url}")
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse
+            ) {
+                if (request.isForMainFrame) {
+                    DiagnosticsLog.log("HTTP ${errorResponse.statusCode}", request.url.toString())
+                }
             }
         }
     }
@@ -257,8 +279,12 @@ class TabManager(
         }
     }
 
-    private fun dntHeaders(): Map<String, String> =
-        if (settingsProvider().doNotTrack) mapOf("DNT" to "1") else emptyMap()
+    private fun dntHeaders(): Map<String, String> {
+        val headers = HashMap<String, String>()
+        if (settingsProvider().doNotTrack) headers["DNT"] = "1"
+        AvailableLanguages.acceptLanguageHeader(settingsProvider().language)?.let { headers["Accept-Language"] = it }
+        return headers
+    }
 
     fun injectForPage(view: WebView, url: String, runAt: String) {
         if (!url.startsWith("http")) return
@@ -307,7 +333,10 @@ class TabManager(
         return settingsProvider().searchEngine().searchUrl(trimmed)
     }
 
-    fun homeUrl(): String = "https://duckduckgo.com"
+    fun homeUrl(): String {
+        val homepage = settingsProvider().homepageUrl.trim()
+        return homepage.ifBlank { "https://duckduckgo.com" }
+    }
 
     fun toggleDesktop(tab: TabState) {
         tab.desktopMode = !tab.desktopMode

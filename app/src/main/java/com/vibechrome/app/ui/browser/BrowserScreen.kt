@@ -168,6 +168,7 @@ fun ChromeOmnibox(
     val context = LocalContext.current
     val app = context.applicationContext as com.vibechrome.app.VibeChromeApp
     val extensions = app.extensionEngine.extensions.collectAsState()
+    val browserSettings by browserVm.settings.collectAsState()
     val bookmarked = browserVm.isCurrentTabBookmarked()
     val focusManager = LocalFocusManager.current
 
@@ -235,8 +236,10 @@ fun ChromeOmnibox(
             )
         )
 
-        IconButton(onClick = { browserVm.goHome() }) {
-            Icon(Icons.Filled.Home, contentDescription = "Accueil")
+        if (browserSettings.homeButtonEnabled) {
+            IconButton(onClick = { browserVm.goHome() }) {
+                Icon(Icons.Filled.Home, contentDescription = "Accueil")
+            }
         }
 
         TabCounterButton(count = browserVm.tabManager.tabs.size, onClick = { onOpenScreen(Screen.TABS) })

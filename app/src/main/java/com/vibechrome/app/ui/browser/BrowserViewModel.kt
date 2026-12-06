@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import com.vibechrome.app.VibeChromeApp
 import com.vibechrome.app.browser.TabManager
 import com.vibechrome.app.browser.TabState
+import com.vibechrome.app.data.prefs.BrowserSettings
 import com.vibechrome.app.data.repo.BookmarkRepository
 import com.vibechrome.app.data.repo.HistoryRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,6 +38,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     val history: StateFlow<List<com.vibechrome.app.data.db.HistoryEntity>> =
         historyRepository.observeAll().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val settings: StateFlow<BrowserSettings> =
+        app.settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, BrowserSettings())
 
     init {
         if (tabManager.currentTab == null) {

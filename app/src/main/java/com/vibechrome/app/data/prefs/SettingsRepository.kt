@@ -14,6 +14,34 @@ import org.json.JSONObject
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+data class AppLanguage(val code: String, val label: String) {
+    fun isSystem(): Boolean = code == "system"
+}
+
+object AvailableLanguages {
+    val all = listOf(
+        AppLanguage("system", "Langue du système"),
+        AppLanguage("fr", "Français"),
+        AppLanguage("en", "English"),
+        AppLanguage("es", "Español"),
+        AppLanguage("de", "Deutsch"),
+        AppLanguage("it", "Italiano"),
+        AppLanguage("pt", "Português"),
+        AppLanguage("ar", "العربية"),
+        AppLanguage("ja", "日本語")
+    )
+
+    fun forCode(code: String): AppLanguage = all.firstOrNull { it.code == code } ?: all[0]
+
+    fun acceptLanguageHeader(code: String): String? {
+        if (code == "system") return null
+        return when (code) {
+            "en" -> "en-US,en;q=0.9"
+            else -> "$code-${code.uppercase()},$code;q=0.9"
+        }
+    }
+}
+
 data class SearchEngine(
     val id: String,
     val name: String,
@@ -46,6 +74,9 @@ data class BrowserSettings(
     val httpsOnly: Boolean = false,
     val doNotTrack: Boolean = false,
     val desktopByDefault: Boolean = false,
+    val homeButtonEnabled: Boolean = true,
+    val homepageUrl: String = "https://duckduckgo.com",
+    val language: String = "system",
     val javascriptEnabled: Boolean = true,
     val cookiesEnabled: Boolean = true,
     val popupsAllowed: Boolean = false,
@@ -77,6 +108,9 @@ class SettingsRepository(private val context: Context) {
         val httpsOnly = booleanPreferencesKey("https_only")
         val doNotTrack = booleanPreferencesKey("do_not_track")
         val desktopByDefault = booleanPreferencesKey("desktop_by_default")
+        val homeButtonEnabled = booleanPreferencesKey("home_button_enabled")
+        val homepageUrl = stringPreferencesKey("homepage_url")
+        val language = stringPreferencesKey("language")
         val javascript = booleanPreferencesKey("javascript_enabled")
         val cookies = booleanPreferencesKey("cookies_enabled")
         val popups = booleanPreferencesKey("popups_allowed")
@@ -98,6 +132,9 @@ class SettingsRepository(private val context: Context) {
             httpsOnly = p[Keys.httpsOnly] ?: false,
             doNotTrack = p[Keys.doNotTrack] ?: false,
             desktopByDefault = p[Keys.desktopByDefault] ?: false,
+            homeButtonEnabled = p[Keys.homeButtonEnabled] ?: true,
+            homepageUrl = p[Keys.homepageUrl] ?: "https://duckduckgo.com",
+            language = p[Keys.language] ?: "system",
             javascriptEnabled = p[Keys.javascript] ?: true,
             cookiesEnabled = p[Keys.cookies] ?: true,
             popupsAllowed = p[Keys.popups] ?: false,
@@ -140,6 +177,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHttpsOnly(enabled: Boolean) = context.dataStore.edit { it[Keys.httpsOnly] = enabled }
     suspend fun setDoNotTrack(enabled: Boolean) = context.dataStore.edit { it[Keys.doNotTrack] = enabled }
     suspend fun setDesktopByDefault(enabled: Boolean) = context.dataStore.edit { it[Keys.desktopByDefault] = enabled }
+    suspend fun setHomeButtonEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.homeButtonEnabled] = enabled }
+    suspend fun setHomepageUrl(url: String) = context.dataStore.edit { it[Keys.homepageUrl] = url.trim() }
+    suspend fun setLanguage(code: String) = context.dataStore.edit { it[Keys.language] = code }
     suspend fun setJavascript(enabled: Boolean) = context.dataStore.edit { it[Keys.javascript] = enabled }
     suspend fun setCookies(enabled: Boolean) = context.dataStore.edit { it[Keys.cookies] = enabled }
     suspend fun setPopupsAllowed(enabled: Boolean) = context.dataStore.edit { it[Keys.popups] = enabled }

@@ -1,5 +1,6 @@
 package com.vibechrome.app.ui.screens
 
+import android.content.Context
 import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -41,18 +42,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.vibechrome.app.data.prefs.AvailableLanguages
 import com.vibechrome.app.data.prefs.ThemeMode
 import com.vibechrome.app.data.repo.ClearPeriod
 import com.vibechrome.app.ui.MainViewModel
 import com.vibechrome.app.ui.settings.SettingsViewModel
 
 private enum class SettingsSection {
-    ROOT, SEARCH, PRIVACY, SITE, APPEARANCE, DOWNLOADS, ABOUT
+    ROOT, SEARCH, HOMEPAGE, LANGUAGE, PRIVACY, SITE, APPEARANCE, DOWNLOADS, ABOUT
 }
 
 object BuildInfo {
-    const val VERSION_NAME = "0.2.0"
-    const val VERSION_CODE = 2
+    const val VERSION_NAME = "1.2.6"
+    const val VERSION_CODE = 3
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -76,6 +78,8 @@ fun SettingsScreen(
                         when (section) {
                             SettingsSection.ROOT -> "Paramètres"
                             SettingsSection.SEARCH -> "Moteur de recherche"
+                            SettingsSection.HOMEPAGE -> "Page d'accueil"
+                            SettingsSection.LANGUAGE -> "Langue"
                             SettingsSection.PRIVACY -> "Confidentialité et sécurité"
                             SettingsSection.SITE -> "Paramètres du site"
                             SettingsSection.APPEARANCE -> "Accessibilité et apparence"
@@ -97,6 +101,8 @@ fun SettingsScreen(
         when (section) {
             SettingsSection.ROOT -> LazyColumn(modifier = Modifier.padding(padding)) {
                 item { SettingsEntry("Moteur de recherche", settings.searchEngine().name) { section = SettingsSection.SEARCH } }
+                item { SettingsEntry("Page d'accueil", settings.homepageUrl) { section = SettingsSection.HOMEPAGE } }
+                item { SettingsEntry("Langue", AvailableLanguages.forCode(settings.language).label) { section = SettingsSection.LANGUAGE } }
                 item { SettingsEntry("Confidentialité et sécurité", "Effacer les données, blocage des traqueurs") { section = SettingsSection.PRIVACY } }
                 item { SettingsEntry("Paramètres du site", "JavaScript, cookies, autorisations") { section = SettingsSection.SITE } }
                 item { SettingsEntry("Accessibilité et apparence", "Thème, zoom du texte, position de la barre") { section = SettingsSection.APPEARANCE } }
@@ -133,6 +139,29 @@ fun SettingsScreen(
                     onClick = { addEngineDialog = true },
                     modifier = Modifier.padding(16.dp)
                 ) { Text("Ajouter un moteur de recherche personnalisé") }
+            }
+
+            SettingsSection.HOMEPAGE -> HomepageSection(settingsVm = settingsVm, settings = settings)
+
+            SettingsSection.LANGUAGE -> Column(modifier = Modifier.padding(padding)) {
+                Text(
+                    "Préférence de langue (utilisée pour les requêtes web)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp)
+                )
+                AvailableLanguages.all.forEach { lang ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { settingsVm.setLanguage(lang.code) }
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = settings.language == lang.code, onClick = { settingsVm.setLanguage(lang.code) })
+                        Text(lang.label)
+                    }
+                }
             }
 
             SettingsSection.PRIVACY -> Column(modifier = Modifier.padding(padding)) {
@@ -236,6 +265,37 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun HomepageSection(settingsVm: SettingsViewModel, settings: com.vibechrome.app.data.prefs.BrowserSettings) {
+    var url by remember(settings.homepageUrl) { mutableStateOf(settings.homepageUrl) }
+
+    Column(modifier = Modifier.padding(16.dp)) {
+        SettingsSwitch("Afficher le bouton d'accueil", settings.homeButtonEnabled) {
+            settingsVm.setHomeButtonEnabled(it)
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("URL de la page d'accueil", style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = url,
+            onValueChange = { url = it },
+            label = { Text("https://exemple.com") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Row {
+            Button(
+                onClick = { settingsVm.setHomepageUrl(url) },
+                enabled = url.isNotBlank()
+            ) { Text("Enregistrer") }
+            TextButton(onClick = {
+                settingsVm.setHomepageUrl("https://duckduckgo.com")
+            }) { Text("Réinitialiser") }
+        }
+    }
+}
+
+@Composable
 private fun AboutSection() {
     val context = LocalContext.current
     val app = context.applicationContext as com.vibechrome.app.VibeChromeApp
@@ -263,23 +323,73 @@ private fun AboutSection() {
     }
 
     if (devDialog) {
-        AlertDialog(
-            onDismissRequest = { devDialog = false },
-            title = { Text("Diagnostic développeur") },
-            text = {
-                Column {
-                    Text("Version WebView : ${WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"}")
-                    Text("Extensions installées : ${app.extensionEngine.extensions.value.size}")
-                    Text("Extensions actives : ${app.extensionEngine.activeExtensions().size}")
-                    Text("Onglets ouverts : ${app.tabManager.tabs.size}")
-                    Text("Package : ${context.packageName}")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { devDialog = false }) { Text("Fermer") }
-            }
+        DiagnosticsPanel(
+            app = app,
+            context = context,
+            onClose = { devDialog = false }
         )
     }
+}
+
+@Composable
+private fun DiagnosticsPanel(
+    app: com.vibechrome.app.VibeChromeApp,
+    context: android.content.Context,
+    onClose: () -> Unit
+) {
+    val logEntries by com.vibechrome.app.browser.DiagnosticsLog.entries.collectAsState()
+
+    fun deviceInfo(): String = buildString {
+        appendLine("VibeChrome ${BuildInfo.VERSION_NAME} (${BuildInfo.VERSION_CODE})")
+        appendLine("Appareil : ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+        appendLine("Android : ${android.os.Build.VERSION.RELEASE} (SDK ${android.os.Build.VERSION.SDK_INT})")
+        appendLine("WebView : ${WebView.getCurrentWebViewPackage()?.versionName ?: "inconnue"}")
+        val activityManager = context.getSystemService(android.app.Activity::class.java) as? android.app.ActivityManager
+        if (activityManager != null) {
+            val memoryInfo = android.app.ActivityManager.MemoryInfo()
+            activityManager.getMemoryInfo(memoryInfo)
+            appendLine("Mémoire libre : ${memoryInfo.availMem / (1024 * 1024)} Mo / ${memoryInfo.totalMem / (1024 * 1024)} Mo")
+        }
+        appendLine("Onglets ouverts : ${app.tabManager.tabs.size}")
+        appendLine("Extensions installées : ${app.extensionEngine.extensions.value.size}")
+        appendLine("Extensions actives : ${app.extensionEngine.activeExtensions().size}")
+        appendLine("Package : ${context.packageName}")
+    }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text("Diagnostic") },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                deviceInfo().lineSequence().forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Spacer(Modifier.height(12.dp))
+                Text("Journal récent (${logEntries.size})", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                if (logEntries.isEmpty()) {
+                    Text("Aucun événement enregistré.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    logEntries.take(50).forEach { entry ->
+                        Text(
+                            "[${java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date(entry.timestamp))}] ${entry.kind} - ${entry.message}",
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                TextButton(onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    val logText = deviceInfo() + "\n\n" + com.vibechrome.app.browser.DiagnosticsLog.dump()
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("VibeChrome diagnostic", logText))
+                }) { Text("Copier") }
+                TextButton(onClick = { com.vibechrome.app.browser.DiagnosticsLog.clear() }) { Text("Effacer le journal") }
+                TextButton(onClick = onClose) { Text("Fermer") }
+            }
+        }
+    )
 }
 
 @Composable
