@@ -56,6 +56,9 @@ data class SearchEngine(
 object DefaultSearchEngines {
     val all = listOf(
         SearchEngine("google", "Google", "https://www.google.com/search?q=%s"),
+        SearchEngine("google_images", "Google Images", "https://www.google.com/search?q=%s&tbm=isch"),
+        SearchEngine("google_news", "Google Actualités", "https://news.google.com/search?q=%s&hl=fr&gl=FR&ceid=FR:fr"),
+        SearchEngine("google_videos", "Google Vidéos", "https://www.google.com/search?q=%s&tbm=vid"),
         SearchEngine("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q=%s"),
         SearchEngine("qwant", "Qwant", "https://www.qwant.com/?q=%s"),
         SearchEngine("brave", "Brave Search", "https://search.brave.com/search?q=%s"),

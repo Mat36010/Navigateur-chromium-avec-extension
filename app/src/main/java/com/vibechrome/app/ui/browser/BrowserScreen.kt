@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,6 +37,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -69,11 +74,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vibechrome.app.browser.TabState
 import com.vibechrome.app.ui.Screen
@@ -170,6 +178,18 @@ fun BrowserScreen(
                     FindInPageBar(
                         browserVm = browserVm,
                         modifier = Modifier.align(Alignment.BottomCenter)
+                    )
+                }
+                if (currentTab != null && currentTab.url != com.vibechrome.app.browser.TabManager.START_PAGE_URL) {
+                    EdgeGestureStrip(
+                        gesture = EdgeGesture.BACK,
+                        onTrigger = { browserVm.goBack() },
+                        modifier = Modifier.align(Alignment.CenterStart)
+                    )
+                    EdgeGestureStrip(
+                        gesture = EdgeGesture.FORWARD,
+                        onTrigger = { browserVm.goForward() },
+                        modifier = Modifier.align(Alignment.CenterEnd)
                     )
                 }
             }
@@ -280,6 +300,20 @@ fun ChromeOmnibox(
                 detectTapGestures(onLongPress = {
                     browserVm.toggleAddressBarPosition()
                 })
+            }
+            .pointerInput(Unit) {
+                var dragTotal = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragTotal = 0f },
+                    onDragEnd = {
+                        if (abs(dragTotal) > 80.dp.toPx()) {
+                            browserVm.switchTabRelative(if (dragTotal < 0) 1 else -1)
+                        }
+                    }
+                ) { change, dragAmount ->
+                    dragTotal += dragAmount
+                    change.consume()
+                }
             }
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -451,6 +485,52 @@ fun ChromeOmnibox(
     }
 }
 
+private enum class EdgeGesture { BACK, FORWARD }
+
+@Composable
+private fun EdgeGestureStrip(
+    gesture: EdgeGesture,
+    onTrigger: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .width(18.dp)
+            .pointerInput(gesture) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var total = 0f
+                    var active = false
+                    val threshold = 80.dp.toPx()
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull() ?: break
+                        val dx = change.positionChange().x
+                        val dy = change.positionChange().y
+                        if (!active) {
+                            if (abs(dx) > viewConfiguration.touchSlop && abs(dx) >= abs(dy)) {
+                                active = true
+                            } else if (abs(dy) > viewConfiguration.touchSlop) {
+                                break
+                            }
+                        }
+                        if (active) {
+                            total += dx
+                            change.consume()
+                        }
+                        if (!change.pressed) break
+                    }
+                    val triggered = when (gesture) {
+                        EdgeGesture.BACK -> total > threshold
+                        EdgeGesture.FORWARD -> total < -threshold
+                    }
+                    if (active && triggered) onTrigger()
+                }
+            }
+    )
+}
+
 private fun shortenUrl(url: String): String = when {
     url.isBlank() -> url
     url.startsWith("about:") || url.startsWith("data:") -> url
@@ -522,6 +602,14 @@ private fun BrowserMenu(
         DropdownMenuItem(text = { Text("Nouvel onglet de navigation privée") }, onClick = { browserVm.newTab(true); onDismiss() })
         DropdownMenuItem(text = { Text("Favoris") }, onClick = { onOpenScreen(Screen.BOOKMARKS); onDismiss() })
         DropdownMenuItem(text = { Text("Historique") }, onClick = { onOpenScreen(Screen.HISTORY); onDismiss() })
+        DropdownMenuItem(
+            text = { Text("Découvrir (Google)") },
+            leadingIcon = { Icon(Icons.Filled.Explore, contentDescription = null) },
+            onClick = {
+                browserVm.openUrl("https://news.google.com/foryou?hl=fr&gl=FR&ceid=FR:fr")
+                onDismiss()
+            }
+        )
         DropdownMenuItem(text = { Text("Téléchargements") }, onClick = { onOpenScreen(Screen.DOWNLOADS); onDismiss() })
         DropdownMenuItem(text = { Text("Extensions") }, onClick = { onOpenScreen(Screen.EXTENSIONS); onDismiss() })
         DropdownMenuItem(

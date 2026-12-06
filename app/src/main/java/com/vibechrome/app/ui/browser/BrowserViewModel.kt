@@ -94,6 +94,15 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         syncOmnibox()
     }
 
+    fun switchTabRelative(offset: Int) {
+        val tabs = tabManager.tabs
+        if (tabs.isEmpty()) return
+        val currentId = currentTab()?.id
+        val idx = tabs.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+        val next = ((idx + offset) % tabs.size + tabs.size) % tabs.size
+        selectTab(tabs[next].id)
+    }
+
     fun goBack() {
         currentTab()?.webView?.goBack()
     }
