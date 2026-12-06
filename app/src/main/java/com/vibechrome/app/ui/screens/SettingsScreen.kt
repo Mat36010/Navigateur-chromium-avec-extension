@@ -53,8 +53,8 @@ private enum class SettingsSection {
 }
 
 object BuildInfo {
-    const val VERSION_NAME = "1.2.6"
-    const val VERSION_CODE = 3
+    const val VERSION_NAME = "0.2.0"
+    const val VERSION_CODE = 2
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
