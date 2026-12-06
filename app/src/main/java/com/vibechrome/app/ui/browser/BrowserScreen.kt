@@ -61,6 +61,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
@@ -74,6 +75,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -192,7 +194,11 @@ fun BrowserScreen(
             val downloads by appContext.downloadRepository.observeAll().collectAsState(initial = emptyList())
             val activeDownload = downloads.firstOrNull { it.status == "EN_COURS" }
             if (activeDownload != null) {
-                Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)) {
+                androidx.compose.material3.HorizontalDivider(
+                    thickness = 1.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                )
+                Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -218,7 +224,10 @@ fun BrowserScreen(
                                 modifier = Modifier.fillMaxWidth().height(4.dp)
                             )
                         }
-                        TextButton(onClick = { mainVm.open(Screen.DOWNLOADS) }) {
+                        TextButton(
+                            onClick = { mainVm.open(Screen.DOWNLOADS) },
+                            shape = RoundedCornerShape(50)
+                        ) {
                             Text("Voir")
                         }
                     }
@@ -255,7 +264,7 @@ private fun ProgressBarFor(tab: TabState?) {
     if (tab != null && tab.progress < 100) {
         LinearProgressIndicator(
             progress = { tab.progress / 100f },
-            modifier = Modifier.fillMaxWidth().height(3.dp)
+            modifier = Modifier.fillMaxWidth().height(2.dp)
         )
     }
 }
@@ -352,6 +361,16 @@ fun ChromeOmnibox(
             interactionSource = omniboxInteraction,
             singleLine = true,
             shape = RoundedCornerShape(50),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = Color.Transparent,
+                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                cursorColor = MaterialTheme.colorScheme.primary
+            ),
             placeholder = { Text("Rechercher ou saisir une URL", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             leadingIcon = {
                 Icon(
@@ -542,7 +561,7 @@ private fun BrowserMenu(
     ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 3.dp,
             shadowElevation = 8.dp,
             border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -552,7 +571,7 @@ private fun BrowserMenu(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .padding(vertical = 4.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
@@ -691,7 +710,8 @@ private fun FindInPageBar(browserVm: BrowserViewModel, modifier: Modifier = Modi
             .fillMaxWidth()
             .padding(8.dp),
         shape = RoundedCornerShape(12.dp),
-        tonalElevation = 6.dp
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        tonalElevation = 0.dp
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
             OutlinedTextField(
@@ -699,6 +719,16 @@ private fun FindInPageBar(browserVm: BrowserViewModel, modifier: Modifier = Modi
                 onValueChange = { browserVm.onFindChange(it) },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
+                shape = RoundedCornerShape(50),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    cursorColor = MaterialTheme.colorScheme.primary
+                ),
                 placeholder = { Text("Rechercher sur la page") }
             )
             val matchCount = browserVm.currentTab()?.findMatches ?: 0

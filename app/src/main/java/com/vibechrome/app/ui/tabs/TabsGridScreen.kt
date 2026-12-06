@@ -26,18 +26,11 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -54,7 +48,6 @@ private val PrivateBg = Color(0xFF202124)
 private val PrivateCard = Color(0xFF2B2C2F)
 private val PrivateBorder = Color(0xFF3C4043)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TabsGridScreen(
     tabs: List<TabState>,
@@ -68,95 +61,129 @@ fun TabsGridScreen(
 
     val visibleTabs = tabs.filter { it.isPrivate == showPrivate }
     val isPrivateTheme = showPrivate
+    val barColor = if (isPrivateTheme) PrivateBg else MaterialTheme.colorScheme.surface
+    val contentColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = if (isPrivateTheme) PrivateBg else MaterialTheme.colorScheme.background
     ) {
-        Scaffold(
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    title = { Text(if (showPrivate) "Onglets privés" else "Onglets") },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = if (isPrivateTheme) PrivateBg else MaterialTheme.colorScheme.surface,
-                        titleContentColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
-                    ),
-                    navigationIcon = {
-                        IconButton(onClick = onCloseScreen) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = "Fermer",
-                                tint = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                )
-            },
-            floatingActionButton = {
-                ExtendedFloatingActionButton(
-                    onClick = { onNewTab(showPrivate) },
-                    containerColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(if (showPrivate) "Nouvel onglet privé" else "Nouvel onglet") }
-                )
-            }
-        ) { padding ->
-            Column(modifier = Modifier.padding(padding).fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(barColor)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable { onNewTab(showPrivate) }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    FilterChip(
-                        selected = !showPrivate,
-                        onClick = { showPrivate = false },
-                        label = { Text("Standard (${tabs.count { !it.isPrivate }})") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceVariant
-                        )
+                    Icon(
+                        Icons.Filled.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(16.dp)
                     )
-                    FilterChip(
-                        selected = showPrivate,
-                        onClick = { showPrivate = true },
-                        label = { Text("Privé (${tabs.count { it.isPrivate }})") },
-                        leadingIcon = {
-                            Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            containerColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceVariant
-                        )
+                    Text(
+                        if (showPrivate) "Nouvel onglet privé" else "Nouvel onglet",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimary
                     )
                 }
 
-                if (visibleTabs.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            if (showPrivate) "Aucun onglet privé" else "Aucun onglet",
-                            color = if (isPrivateTheme) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(Modifier.weight(1f))
+
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceVariant
                         )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        items(visibleTabs, key = { it.id }) { tab ->
-                            TabCard(
-                                tab = tab,
-                                isCurrent = tab.id == currentTabId,
-                                isPrivateTheme = isPrivateTheme,
-                                onSelect = { onSelect(tab.id) },
-                                onClose = { onClose(tab.id) }
-                            )
-                        }
+                        .padding(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    TabModeButton(
+                        label = "Standard (${tabs.count { !it.isPrivate }})",
+                        selected = !showPrivate,
+                        selectedColor = if (isPrivateTheme) PrivateBorder else MaterialTheme.colorScheme.surface,
+                        textColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
+                    ) { showPrivate = false }
+                    TabModeButton(
+                        label = "Privé (${tabs.count { it.isPrivate }})",
+                        selected = showPrivate,
+                        selectedColor = if (isPrivateTheme) PrivateBorder else MaterialTheme.colorScheme.surface,
+                        textColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
+                    ) { showPrivate = true }
+                }
+
+                IconButton(onClick = onCloseScreen) {
+                    Icon(Icons.Filled.Close, contentDescription = "Fermer", tint = contentColor)
+                }
+            }
+
+            if (visibleTabs.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (showPrivate) "Aucun onglet privé" else "Aucun onglet",
+                        color = if (isPrivateTheme) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    items(visibleTabs, key = { it.id }) { tab ->
+                        TabCard(
+                            tab = tab,
+                            isCurrent = tab.id == currentTabId,
+                            isPrivateTheme = isPrivateTheme,
+                            onSelect = { onSelect(tab.id) },
+                            onClose = { onClose(tab.id) }
+                        )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TabModeButton(
+    label: String,
+    selected: Boolean,
+    selectedColor: Color,
+    textColor: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) selectedColor else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (label.startsWith("Privé")) {
+                Icon(
+                    Icons.Filled.Lock,
+                    contentDescription = null,
+                    modifier = Modifier.size(13.dp),
+                    tint = textColor
+                )
+            }
+            Text(label, style = MaterialTheme.typography.labelMedium, color = textColor)
         }
     }
 }
@@ -169,7 +196,7 @@ private fun TabCard(
     onSelect: () -> Unit,
     onClose: () -> Unit
 ) {
-    val cardColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceVariant
+    val cardColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceContainerLow
     val titleColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
     val subColor = if (isPrivateTheme) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -230,13 +257,13 @@ private fun TabCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.9f)
-                    .background(if (isPrivateTheme) Color(0xFF17181A) else Color.White),
+                    .background(if (isPrivateTheme) Color(0xFF17181A) else MaterialTheme.colorScheme.background),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = tab.url.removePrefix("https://").removePrefix("http://").take(60),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.Gray,
+                    color = subColor,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(8.dp)
