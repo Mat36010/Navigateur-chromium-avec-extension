@@ -51,6 +51,7 @@ class VibeChromeApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReporter.install(this)
         appScope.launch {
             settingsRepository.settings.collectLatest { latestSettings = it }
         }

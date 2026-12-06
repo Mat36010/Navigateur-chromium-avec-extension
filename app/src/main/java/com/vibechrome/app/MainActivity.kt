@@ -5,6 +5,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -93,6 +96,31 @@ fun VibeChromeRoot() {
                 extensionId = extId,
                 engine = app.extensionEngine,
                 onDismiss = { mainVm.closeExtensionPopup() }
+            )
+        }
+
+        val crashReport by CrashReporter.report.collectAsState()
+        crashReport?.let { report ->
+            AlertDialog(
+                onDismissRequest = { CrashReporter.clear(app) },
+                title = { Text("VibeChrome a planté") },
+                text = {
+                    Text(
+                        CrashReporter.format(report),
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val clipboard = app.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText("VibeChrome crash", CrashReporter.format(report))
+                        )
+                    }) { Text("Copier") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { CrashReporter.clear(app) }) { Text("Fermer") }
+                }
             )
         }
     }
