@@ -165,7 +165,20 @@ fun BrowserScreen(
                         HomePage(browserVm = browserVm)
                     }
                 } else if (currentTab != null) {
-                    WebViewHost(currentTab)
+                    var pullRefreshing by remember { mutableStateOf(false) }
+                    LaunchedEffect(currentTab.progress) {
+                        if (currentTab.progress >= 100) pullRefreshing = false
+                    }
+                    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                        isRefreshing = pullRefreshing,
+                        onRefresh = {
+                            pullRefreshing = true
+                            browserVm.reload()
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        WebViewHost(currentTab)
+                    }
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
