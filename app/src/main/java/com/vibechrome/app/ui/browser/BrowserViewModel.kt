@@ -132,6 +132,26 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         syncOmnibox()
     }
 
+    fun savePageArchive() {
+        val tab = currentTab() ?: return
+        val view = tab.webView ?: return
+        if (!tab.url.startsWith("http")) return
+        val context = getApplication<Application>()
+        val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS) ?: context.filesDir
+        val safeName = (tab.title ?: "page")
+            .replace(Regex("[^a-zA-Z0-9\\-_ ]"), "")
+            .trim()
+            .take(60)
+            .ifBlank { "page" }
+        val file = java.io.File(dir, "$safeName-${System.currentTimeMillis()}.mht")
+        runCatching {
+            view.saveWebArchive(file.absolutePath)
+            android.widget.Toast.makeText(context, "Page enregistrée : ${file.name}", android.widget.Toast.LENGTH_LONG).show()
+        }.onFailure {
+            android.widget.Toast.makeText(context, "Échec de l'enregistrement de la page", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     fun toggleDesktop() {
         val tab = currentTab() ?: return
         tabManager.toggleDesktop(tab)

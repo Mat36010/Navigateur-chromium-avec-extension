@@ -875,7 +875,6 @@ private fun AppearanceSection(
         )
         SectionNote("Bouton rapide affiché à gauche de la barre d'adresse.")
         SettingsCard {
-            RadioRow("Extensions", settings.toolbarShortcut == "extensions") { settingsVm.setToolbarShortcut("extensions") }
             RadioRow("Nouvel onglet", settings.toolbarShortcut == "new_tab") { settingsVm.setToolbarShortcut("new_tab") }
             RadioRow("Partager", settings.toolbarShortcut == "share") { settingsVm.setToolbarShortcut("share") }
             RadioRow("Accueil", settings.toolbarShortcut == "home") { settingsVm.setToolbarShortcut("home") }

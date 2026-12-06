@@ -37,6 +37,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
@@ -156,19 +157,7 @@ fun BrowserScreen(
                         HomePage(browserVm = browserVm)
                     }
                 } else if (currentTab != null) {
-                    var refreshing by remember(currentTab.id) { mutableStateOf(false) }
-                    LaunchedEffect(currentTab.progress) {
-                        if (currentTab.progress >= 100) refreshing = false
-                    }
-                    PullToRefreshBox(
-                        isRefreshing = refreshing,
-                        onRefresh = {
-                            refreshing = true
-                            browserVm.reload()
-                        }
-                    ) {
-                        WebViewHost(currentTab)
-                    }
+                    WebViewHost(currentTab)
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
@@ -339,49 +328,6 @@ fun ChromeOmnibox(
             "home" -> {
                 IconButton(onClick = { browserVm.goHome() }) {
                     Icon(Icons.Filled.Home, contentDescription = "Accueil")
-                }
-            }
-            else -> {
-                Box {
-                    IconButton(onClick = { onPuzzleToggle(!puzzleMenuOpen) }) {
-                        Icon(Icons.Outlined.Extension, contentDescription = "Extensions")
-                        if (extensions.value.any { it.enabled }) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .size(8.dp)
-                                    .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
-                            )
-                        }
-                    }
-                    DropdownMenu(expanded = puzzleMenuOpen, onDismissRequest = { onPuzzleToggle(false) }) {
-                val list = extensions.value
-                if (list.isEmpty()) {
-                    DropdownMenuItem(text = { Text("Aucune extension") }, onClick = { onPuzzleToggle(false) })
-                }
-                list.forEach { ext ->
-                    DropdownMenuItem(
-                        text = { Text(ext.name) },
-                        leadingIcon = {
-                            Text(
-                                if (ext.format == com.vibechrome.app.extensions.model.ExtensionFormat.FIREFOX) "F" else "C",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        },
-                        onClick = {
-                            onPuzzleToggle(false)
-                            ext.popupPath?.let { onOpenExtensionPopup(ext.id) }
-                        }
-                    )
-                }
-                    DropdownMenuItem(
-                        text = { Text("Gérer les extensions") },
-                        onClick = {
-                            onPuzzleToggle(false)
-                            onOpenScreen(Screen.EXTENSIONS)
-                        }
-                    )
-                    }
                 }
             }
         }
@@ -579,29 +525,33 @@ private fun BrowserMenu(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            IconButton(onClick = { browserVm.goBack(); onDismiss() }) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Précédent")
-            }
             IconButton(onClick = { browserVm.goForward(); onDismiss() }) {
-                Icon(Icons.Filled.ArrowForward, contentDescription = "Suivant")
+                Icon(Icons.Filled.ArrowForward, contentDescription = "Avancer")
             }
             IconButton(onClick = { browserVm.toggleBookmark(); onDismiss() }) {
                 Icon(
                     if (bookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "Favori",
+                    contentDescription = "Ajouter aux favoris",
                     tint = if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                 )
+            }
+            IconButton(onClick = { browserVm.savePageArchive(); onDismiss() }) {
+                Icon(Icons.Filled.Download, contentDescription = "Télécharger la page")
+            }
+            IconButton(onClick = { onDismiss(); onPageInfo() }) {
+                Icon(Icons.Filled.Info, contentDescription = "Infos sur la page")
             }
             IconButton(onClick = { browserVm.reload(); onDismiss() }) {
                 Icon(Icons.Rounded.Refresh, contentDescription = "Actualiser")
             }
         }
         androidx.compose.material3.HorizontalDivider()
-        DropdownMenuItem(text = { Text("Infos de la page") }, leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) }, onClick = { onDismiss(); onPageInfo() })
         DropdownMenuItem(text = { Text("Nouvel onglet") }, leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }, onClick = { browserVm.newTab(false); onDismiss() })
         DropdownMenuItem(text = { Text("Nouvel onglet de navigation privée") }, onClick = { browserVm.newTab(true); onDismiss() })
-        DropdownMenuItem(text = { Text("Favoris") }, onClick = { onOpenScreen(Screen.BOOKMARKS); onDismiss() })
+        androidx.compose.material3.HorizontalDivider()
         DropdownMenuItem(text = { Text("Historique") }, onClick = { onOpenScreen(Screen.HISTORY); onDismiss() })
+        DropdownMenuItem(text = { Text("Téléchargements") }, onClick = { onOpenScreen(Screen.DOWNLOADS); onDismiss() })
+        DropdownMenuItem(text = { Text("Favoris") }, onClick = { onOpenScreen(Screen.BOOKMARKS); onDismiss() })
         DropdownMenuItem(
             text = { Text("Découvrir (Google)") },
             leadingIcon = { Icon(Icons.Filled.Explore, contentDescription = null) },
@@ -610,17 +560,14 @@ private fun BrowserMenu(
                 onDismiss()
             }
         )
-        DropdownMenuItem(text = { Text("Téléchargements") }, onClick = { onOpenScreen(Screen.DOWNLOADS); onDismiss() })
         DropdownMenuItem(text = { Text("Extensions") }, onClick = { onOpenScreen(Screen.EXTENSIONS); onDismiss() })
+        androidx.compose.material3.HorizontalDivider()
         DropdownMenuItem(
             text = { Text(if (browserVm.currentTab()?.desktopMode == true) "Version mobile" else "Version pour ordinateur") },
             onClick = { browserVm.toggleDesktop(); onDismiss() }
         )
         DropdownMenuItem(text = { Text("Rechercher sur la page") }, onClick = { browserVm.showFind(); onDismiss() })
-        DropdownMenuItem(
-            text = { Text(if (bookmarked) "Retirer des favoris" else "Ajouter aux favoris") },
-            onClick = { browserVm.toggleBookmark(); onDismiss() }
-        )
+        androidx.compose.material3.HorizontalDivider()
         DropdownMenuItem(text = { Text("Paramètres") }, onClick = { onOpenScreen(Screen.SETTINGS); onDismiss() })
     }
 }

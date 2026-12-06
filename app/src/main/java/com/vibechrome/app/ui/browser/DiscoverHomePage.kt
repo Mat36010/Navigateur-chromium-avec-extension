@@ -30,14 +30,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -49,12 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.vibechrome.app.ui.Screen
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
-
-private data class DiscoverNews(val title: String, val url: String)
 
 private val googleColors = listOf(
     Color(0xFF4285F4),
@@ -72,11 +64,7 @@ fun DiscoverHomePage(
     modifier: Modifier = Modifier
 ) {
     val history by browserVm.history.collectAsState()
-    var news by remember { mutableStateOf<List<DiscoverNews>?>(null) }
-
-    LaunchedEffect(Unit) {
-        news = withContext(Dispatchers.IO) { fetchDiscoverNews() }
-    }
+    var discoverLoading by remember { mutableStateOf(true) }
 
     val tiles = remember(history) {
         runCatching {
@@ -222,87 +210,74 @@ fun DiscoverHomePage(
 
             Spacer(Modifier.height(16.dp))
 
-            when {
-                news == null -> {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xF0F5F8F0),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xF7F5F8F0),
+                shadowElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                            modifier = Modifier
+                                .size(24.dp)
+                                .background(Color.White, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp))
-                        }
-                    }
-                }
-                news!!.isEmpty() -> {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color(0xF0F5F8F0),
-                        shadowElevation = 2.dp,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxWidth().padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
                             Text(
-                                "Impossible de charger les actualités",
-                                color = Color(0xFF202124),
-                                style = MaterialTheme.typography.titleSmall
+                                "G",
+                                color = Color(0xFF4285F4),
+                                style = MaterialTheme.typography.labelMedium
                             )
-                            Spacer(Modifier.height(4.dp))
-                            TextButton(onClick = { browserVm.openUrl("https://news.google.com/?hl=fr") }) {
-                                Text("Ouvrir Google Actualités")
-                            }
                         }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "Google Discover",
+                            color = Color(0xFF202124),
+                            style = MaterialTheme.typography.titleSmall
+                        )
                     }
-                }
-                else -> {
-                    news!!.forEach { item ->
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xF7F5F8F0),
-                            shadowElevation = 2.dp,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 12.dp)
-                                .clickable { browserVm.openUrl(item.url) }
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-                                Text(
-                                    item.title,
-                                    color = Color(0xFF202124),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .background(Color.White, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            "G",
-                                            color = Color(0xFF4285F4),
-                                            style = MaterialTheme.typography.labelMedium
-                                        )
-                                    }
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        "Google Actualités · À la une",
-                                        color = Color(0xFF5F6368),
-                                        style = MaterialTheme.typography.bodySmall
+                    Spacer(Modifier.height(8.dp))
+                    Box(modifier = Modifier.fillMaxWidth().height(460.dp)) {
+                        if (discoverLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.align(Alignment.Center).size(28.dp)
+                            )
+                        }
+                        androidx.compose.ui.viewinterop.AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx ->
+                                android.webkit.WebView(ctx).apply {
+                                    layoutParams = android.view.ViewGroup.LayoutParams(
+                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                                        android.view.ViewGroup.LayoutParams.MATCH_PARENT
                                     )
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    webViewClient = object : android.webkit.WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: android.webkit.WebView,
+                                            request: android.webkit.WebResourceRequest
+                                        ): Boolean {
+                                            val target = request.url.toString()
+                                            return if (request.isForMainFrame &&
+                                                target.startsWith("https://news.google.com")
+                                            ) {
+                                                false
+                                            } else {
+                                                browserVm.openUrl(target)
+                                                true
+                                            }
+                                        }
+
+                                        override fun onPageFinished(view: android.webkit.WebView, url: String?) {
+                                            discoverLoading = false
+                                        }
+                                    }
+                                    loadUrl("https://news.google.com/foryou?hl=fr&gl=FR&ceid=FR:fr")
                                 }
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -399,33 +374,4 @@ private fun DiscoverShortcut(tile: ShortcutTile, onOpen: (String) -> Unit) {
             overflow = TextOverflow.Ellipsis
         )
     }
-}
-
-private fun fetchDiscoverNews(): List<DiscoverNews> = runCatching {
-    val conn = URL("https://news.google.com/rss?hl=fr&gl=FR&ceid=FR:fr").openConnection() as HttpURLConnection
-    conn.connectTimeout = 8000
-    conn.readTimeout = 8000
-    conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36")
-    val xml = conn.inputStream.bufferedReader().use { it.readText() }
-    conn.disconnect()
-    val itemRegex = Regex("<item>(.*?)</item>", RegexOption.DOT_MATCHES_ALL)
-    val titleRegex = Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL)
-    val linkRegex = Regex("<link>(.*?)</link>", RegexOption.DOT_MATCHES_ALL)
-    itemRegex.findAll(xml).take(5).mapNotNull { match ->
-        val body = match.groupValues[1]
-        val title = titleRegex.find(body)?.groupValues?.get(1)?.let(::unescapeXml)?.trim().orEmpty()
-        val link = linkRegex.find(body)?.groupValues?.get(1)?.trim().orEmpty()
-        if (title.isNotEmpty() && link.startsWith("http")) DiscoverNews(title, link) else null
-    }.toList()
-}.getOrDefault(emptyList())
-
-private fun unescapeXml(value: String): String {
-    val withoutCdata = value.replace(Regex("^<!\\[CDATA\\[(.*)\\]\\]>$", RegexOption.DOT_MATCHES_ALL), "$1")
-    return withoutCdata
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
 }
