@@ -37,6 +37,7 @@ import com.vibechrome.app.ui.browser.BrowserScreen
 import com.vibechrome.app.ui.browser.BrowserViewModel
 import com.vibechrome.app.ui.extensions.ExtensionPopupSheet
 import com.vibechrome.app.ui.screens.BookmarksScreen
+import com.vibechrome.app.ui.screens.BuildInfo
 import com.vibechrome.app.ui.screens.DiagnosticScreen
 import com.vibechrome.app.ui.screens.DownloadsScreen
 import com.vibechrome.app.ui.screens.ExtensionsScreen
@@ -46,6 +47,8 @@ import com.vibechrome.app.ui.screens.SettingsScreen
 import com.vibechrome.app.ui.settings.SettingsViewModel
 import com.vibechrome.app.ui.tabs.TabsGridScreen
 import com.vibechrome.app.ui.theme.VibeChromeTheme
+import com.vibechrome.app.update.UpdateChecker
+import com.vibechrome.app.update.UpdateInfo
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.util.concurrent.Executors
@@ -112,6 +115,37 @@ fun VibeChromeRoot() {
 
     var privateUnlocked by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var startupUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        val info = UpdateChecker.check()
+        if (info != null && UpdateChecker.isNewer(info.versionName, BuildInfo.VERSION_NAME)) {
+            startupUpdate = info
+        }
+    }
+    startupUpdate?.let { info ->
+        AlertDialog(
+            onDismissRequest = { startupUpdate = null },
+            title = { Text("Mise à jour disponible") },
+            text = {
+                Column {
+                    Text("VibeChrome ${info.versionName} est disponible (version installée : ${BuildInfo.VERSION_NAME}).")
+                    if (info.notes.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(info.notes, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    UpdateChecker.downloadApk(app, info)
+                    startupUpdate = null
+                }) { Text("Télécharger") }
+            },
+            dismissButton = {
+                TextButton(onClick = { startupUpdate = null }) { Text("Plus tard") }
+            }
+        )
+    }
     val privateTabActive = screen == Screen.BROWSER &&
         app.tabManager.currentTab?.isPrivate == true
     val privateLocked = settings.lockPrivateTabs && privateTabActive && !privateUnlocked

@@ -41,12 +41,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,6 +64,9 @@ import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.ui.MainViewModel
 import com.vibechrome.app.ui.Screen
 import com.vibechrome.app.ui.settings.SettingsViewModel
+import com.vibechrome.app.update.UpdateChecker
+import com.vibechrome.app.update.UpdateInfo
+import kotlinx.coroutines.launch
 
 private enum class SettingsSection {
     ROOT, SEARCH, ADDRESS_BAR, PRIVACY, SECURITY_CHECK, DEFAULT_BROWSER,
@@ -1071,6 +1076,11 @@ private fun JsOptimizationSection(
 private fun AboutSection(onDeveloperModeActivated: () -> Unit, modifier: Modifier = Modifier) {
     var clicks by remember { mutableIntStateOf(0) }
     var activated by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("") }
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         SettingsCard {
@@ -1083,6 +1093,55 @@ private fun AboutSection(onDeveloperModeActivated: () -> Unit, modifier: Modifie
                 if (clicks >= 5) {
                     activated = true
                     onDeveloperModeActivated()
+                }
+            }
+        }
+        SettingsCard {
+            SettingsEntry(
+                "Rechercher les mises à jour",
+                when {
+                    checking -> "Recherche en cours…"
+                    updateInfo != null -> "VibeChrome ${updateInfo?.versionName} est disponible"
+                    updateStatus.isNotBlank() -> updateStatus
+                    else -> "Vérifie si une nouvelle version est disponible sur le site"
+                }
+            ) {
+                if (checking) return@SettingsEntry
+                checking = true
+                updateInfo = null
+                updateStatus = ""
+                scope.launch {
+                    val info = UpdateChecker.check()
+                    checking = false
+                    when {
+                        info == null -> updateStatus = "Impossible de vérifier (réseau ?)"
+                        UpdateChecker.isNewer(info.versionName, BuildInfo.VERSION_NAME) -> updateInfo = info
+                        else -> updateStatus = "VibeChrome est à jour (${BuildInfo.VERSION_NAME})"
+                    }
+                }
+            }
+            updateInfo?.let { info ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Nouvelle version : ${info.versionName}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        if (info.notes.isNotBlank()) {
+                            Text(
+                                info.notes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Button(onClick = { UpdateChecker.downloadApk(context, info) }) {
+                        Text("Télécharger")
+                    }
                 }
             }
         }
