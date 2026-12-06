@@ -39,6 +39,9 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setLocationAllowed(enabled: Boolean) = viewModelScope.launch { repository.setLocationAllowed(enabled) }
     fun setCameraAllowed(enabled: Boolean) = viewModelScope.launch { repository.setCameraAllowed(enabled) }
     fun setMicAllowed(enabled: Boolean) = viewModelScope.launch { repository.setMicAllowed(enabled) }
+    fun setNotificationsAllowed(enabled: Boolean) = viewModelScope.launch { repository.setNotificationsAllowed(enabled) }
+    fun setDownloadWifiOnly(enabled: Boolean) = viewModelScope.launch { repository.setDownloadWifiOnly(enabled) }
+    fun setSafeBrowsing(enabled: Boolean) = viewModelScope.launch { repository.setSafeBrowsing(enabled) }
     fun setAskDownloadLocation(enabled: Boolean) = viewModelScope.launch { repository.setAskDownloadLocation(enabled) }
 
     fun addCustomEngine(name: String, template: String) =

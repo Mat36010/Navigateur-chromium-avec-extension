@@ -6,6 +6,8 @@ import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,8 +16,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.CircularProgressIndicator
@@ -36,6 +41,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +63,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.vibechrome.app.browser.TabState
 import com.vibechrome.app.ui.Screen
 import com.vibechrome.app.ui.extensions.ExtensionPopupSheet
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 @Composable
 fun BrowserScreen(
@@ -87,7 +94,12 @@ fun BrowserScreen(
         }
     }
 
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (settings.addressBarTop) {
                 ChromeOmnibox(
@@ -107,7 +119,19 @@ fun BrowserScreen(
                 if (currentTab != null && currentTab.url == com.vibechrome.app.browser.TabManager.START_PAGE_URL) {
                     HomePage(browserVm = browserVm)
                 } else if (currentTab != null) {
-                    WebViewHost(currentTab)
+                    var refreshing by remember(currentTab.id) { mutableStateOf(false) }
+                    LaunchedEffect(currentTab.progress) {
+                        if (currentTab.progress >= 100) refreshing = false
+                    }
+                    PullToRefreshBox(
+                        isRefreshing = refreshing,
+                        onRefresh = {
+                            refreshing = true
+                            browserVm.reload()
+                        }
+                    ) {
+                        WebViewHost(currentTab)
+                    }
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
@@ -222,10 +246,14 @@ fun ChromeOmnibox(
             }
         }
 
+        val omniboxInteraction = remember { MutableInteractionSource() }
+        val omniboxEditing by omniboxInteraction.collectIsFocusedAsState()
+
         OutlinedTextField(
-            value = browserVm.omniboxText,
+            value = if (omniboxEditing) browserVm.omniboxText else shortenUrl(browserVm.omniboxText),
             onValueChange = { browserVm.onOmniboxChange(it) },
             modifier = Modifier.weight(1f).focusRequester(omniboxFocusRequester),
+            interactionSource = omniboxInteraction,
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             placeholder = { Text("Rechercher ou saisir une URL") },
@@ -244,6 +272,16 @@ fun ChromeOmnibox(
                 }
             )
         )
+
+        val isLoading = currentTab != null && currentTab.progress < 100
+        IconButton(onClick = {
+            if (isLoading) browserVm.stopLoading() else browserVm.reload()
+        }) {
+            Icon(
+                imageVector = if (isLoading) Icons.Filled.Close else Icons.Filled.Refresh,
+                contentDescription = if (isLoading) "Arrêter le chargement" else "Actualiser"
+            )
+        }
 
         if (browserSettings.homeButtonEnabled) {
             IconButton(onClick = { browserVm.goHome() }) {
@@ -266,6 +304,17 @@ fun ChromeOmnibox(
             )
         }
     }
+}
+
+private fun shortenUrl(url: String): String = when {
+    url.isBlank() -> url
+    url.startsWith("about:") || url.startsWith("data:") -> url
+    else -> url
+        .removePrefix("https://www.")
+        .removePrefix("https://")
+        .removePrefix("http://www.")
+        .removePrefix("http://")
+        .removeSuffix("/")
 }
 
 @Composable

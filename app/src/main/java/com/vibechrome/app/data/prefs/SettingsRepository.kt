@@ -72,6 +72,7 @@ data class BrowserSettings(
     val searchEngineId: String = "google",
     val customEngines: List<SearchEngine> = emptyList(),
     val trackerBlocking: Boolean = true,
+    val safeBrowsing: Boolean = true,
     val httpsOnly: Boolean = false,
     val doNotTrack: Boolean = false,
     val desktopByDefault: Boolean = false,
@@ -85,6 +86,8 @@ data class BrowserSettings(
     val locationAllowed: Boolean = false,
     val cameraAllowed: Boolean = false,
     val micAllowed: Boolean = false,
+    val notificationsAllowed: Boolean = false,
+    val downloadWifiOnly: Boolean = false,
     val askDownloadLocation: Boolean = false
 ) {
     fun searchEngine(): SearchEngine =
@@ -107,6 +110,7 @@ class SettingsRepository(private val context: Context) {
         val searchEngineId = stringPreferencesKey("search_engine_id")
         val customEngines = stringPreferencesKey("custom_engines")
         val trackerBlocking = booleanPreferencesKey("tracker_blocking")
+        val safeBrowsing = booleanPreferencesKey("safe_browsing")
         val httpsOnly = booleanPreferencesKey("https_only")
         val doNotTrack = booleanPreferencesKey("do_not_track")
         val desktopByDefault = booleanPreferencesKey("desktop_by_default")
@@ -120,6 +124,8 @@ class SettingsRepository(private val context: Context) {
         val location = booleanPreferencesKey("location_allowed")
         val camera = booleanPreferencesKey("camera_allowed")
         val mic = booleanPreferencesKey("mic_allowed")
+        val notifications = booleanPreferencesKey("notifications_allowed")
+        val downloadWifiOnly = booleanPreferencesKey("download_wifi_only")
         val askDownloadLocation = booleanPreferencesKey("ask_download_location")
     }
 
@@ -137,6 +143,7 @@ class SettingsRepository(private val context: Context) {
             searchEngineId = p[Keys.searchEngineId] ?: "google",
             customEngines = parseEngines(p[Keys.customEngines] ?: "[]"),
             trackerBlocking = p[Keys.trackerBlocking] ?: true,
+            safeBrowsing = p[Keys.safeBrowsing] ?: true,
             httpsOnly = p[Keys.httpsOnly] ?: false,
             doNotTrack = p[Keys.doNotTrack] ?: false,
             desktopByDefault = p[Keys.desktopByDefault] ?: false,
@@ -150,6 +157,8 @@ class SettingsRepository(private val context: Context) {
             locationAllowed = p[Keys.location] ?: false,
             cameraAllowed = p[Keys.camera] ?: false,
             micAllowed = p[Keys.mic] ?: false,
+            notificationsAllowed = p[Keys.notifications] ?: false,
+            downloadWifiOnly = p[Keys.downloadWifiOnly] ?: false,
             askDownloadLocation = p[Keys.askDownloadLocation] ?: false
         )
     }
@@ -196,6 +205,9 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLocationAllowed(enabled: Boolean) = context.dataStore.edit { it[Keys.location] = enabled }
     suspend fun setCameraAllowed(enabled: Boolean) = context.dataStore.edit { it[Keys.camera] = enabled }
     suspend fun setMicAllowed(enabled: Boolean) = context.dataStore.edit { it[Keys.mic] = enabled }
+    suspend fun setNotificationsAllowed(enabled: Boolean) = context.dataStore.edit { it[Keys.notifications] = enabled }
+    suspend fun setDownloadWifiOnly(enabled: Boolean) = context.dataStore.edit { it[Keys.downloadWifiOnly] = enabled }
+    suspend fun setSafeBrowsing(enabled: Boolean) = context.dataStore.edit { it[Keys.safeBrowsing] = enabled }
     suspend fun setAskDownloadLocation(enabled: Boolean) = context.dataStore.edit { it[Keys.askDownloadLocation] = enabled }
 
     suspend fun addCustomEngine(name: String, template: String) {

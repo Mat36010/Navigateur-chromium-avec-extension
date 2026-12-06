@@ -133,6 +133,7 @@ class TabManager(
             mediaPlaybackRequiresUserGesture = true
             allowFileAccess = true
             textZoom = settings.textZoomPercent
+            setSafeBrowsingEnabled(settings.safeBrowsing)
             userAgentString = when {
                 tab.desktopMode -> DESKTOP_USER_AGENT
                 settings.cleanUserAgent -> mobileUserAgent()
@@ -152,7 +153,17 @@ class TabManager(
         webView.webViewClient = createClient(tab)
         webView.webChromeClient = createChromeClient(tab)
         webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            scope.launch { downloadRepository.enqueue(url, contentDisposition, mimeType) }
+            scope.launch {
+                if (settings.downloadWifiOnly && !isOnWifi()) {
+                    DiagnosticLogger.log(
+                        DiagnosticCategory.DOWNLOADS,
+                        DiagnosticLevel.WARN,
+                        "Téléchargement annulé (Wi-Fi uniquement) : $url"
+                    )
+                    return@launch
+                }
+                downloadRepository.enqueue(url, contentDisposition, mimeType)
+            }
         }
         webView.setFindListener { activeMatch, nbMatches, _ ->
             tab.findActive = activeMatch
@@ -443,6 +454,7 @@ class TabManager(
                         else -> WebSettings.getDefaultUserAgent(context)
                     }
                 }
+                setSafeBrowsingEnabled(settings.safeBrowsing)
             }
             tab.webView?.let { CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled) }
         }
@@ -511,6 +523,13 @@ class TabManager(
         val url = props?.optString("url")?.takeIf { it.isNotBlank() }
         val tab = createTab(isPrivate = false, url = url)
         return JSONObject().put("id", tab.id).put("url", tab.url).toString()
+    }
+
+    private fun isOnWifi(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
     }
 
     private fun mobileUserAgent(): String =

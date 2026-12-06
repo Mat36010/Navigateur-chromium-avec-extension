@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vibechrome.app.data.prefs.AvailableLanguages
 import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.data.prefs.ThemeMode
@@ -183,6 +184,7 @@ fun SettingsScreen(
 
             SettingsSection.PRIVACY -> Column(modifier = Modifier.padding(padding)) {
                 SettingsSwitch("Blocage des traqueurs et publicités", settings.trackerBlocking) { settingsVm.setTrackerBlocking(it) }
+                SettingsSwitch("Navigation sécurisée (avertir des sites dangereux)", settings.safeBrowsing) { settingsVm.setSafeBrowsing(it) }
                 SettingsSwitch("Toujours utiliser une connexion sécurisée (HTTPS)", settings.httpsOnly) { settingsVm.setHttpsOnly(it) }
                 SettingsSwitch("Ne pas me suivre (Do Not Track)", settings.doNotTrack) { settingsVm.setDoNotTrack(it) }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -199,6 +201,7 @@ fun SettingsScreen(
                 SettingsSwitch("Localisation", settings.locationAllowed) { settingsVm.setLocationAllowed(it) }
                 SettingsSwitch("Caméra", settings.cameraAllowed) { settingsVm.setCameraAllowed(it) }
                 SettingsSwitch("Microphone", settings.micAllowed) { settingsVm.setMicAllowed(it) }
+                SettingsSwitch("Notifications", settings.notificationsAllowed) { settingsVm.setNotificationsAllowed(it) }
                 SettingsSwitch("Mode ordinateur par défaut", settings.desktopByDefault) { settingsVm.setDesktopByDefault(it) }
                 SettingsSwitch(
                     "User-Agent navigateur (éviter \"navigateur intégré\")",
@@ -227,6 +230,11 @@ fun SettingsScreen(
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Text("Zoom du texte : ${settings.textZoomPercent}%", modifier = Modifier.padding(horizontal = 16.dp))
+                Text(
+                    "Aperçu du texte",
+                    fontSize = 16.sp * (settings.textZoomPercent / 100f),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
                 Slider(
                     value = settings.textZoomPercent.toFloat(),
                     onValueChange = { settingsVm.setTextZoom(it.toInt()) },
@@ -257,6 +265,9 @@ fun SettingsScreen(
                 )
                 SettingsSwitch("Demander où enregistrer chaque fichier", settings.askDownloadLocation) {
                     settingsVm.setAskDownloadLocation(it)
+                }
+                SettingsSwitch("Télécharger uniquement en Wi-Fi", settings.downloadWifiOnly) {
+                    settingsVm.setDownloadWifiOnly(it)
                 }
             }
 

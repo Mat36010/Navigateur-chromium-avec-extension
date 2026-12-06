@@ -94,6 +94,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         currentTab()?.webView?.goForward()
     }
 
+    fun stopLoading() {
+        val tab = currentTab() ?: return
+        tab.webView?.stopLoading()
+        tab.progress = 100
+    }
+
     fun reload() {
         currentTab()?.webView?.reload()
     }
