@@ -37,8 +37,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -46,14 +48,14 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -75,15 +77,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.vibechrome.app.browser.TabState
 import com.vibechrome.app.ui.Screen
 import com.vibechrome.app.ui.extensions.ExtensionPopupSheet
@@ -268,6 +274,8 @@ fun ChromeOmnibox(
     val context = LocalContext.current
     val app = context.applicationContext as com.vibechrome.app.VibeChromeApp
     val extensions = app.extensionEngine.extensions.collectAsState()
+    val downloadsForMenu = app.downloadRepository.observeAll().collectAsState(initial = emptyList())
+    val activeDownloads = downloadsForMenu.value.count { it.status == "EN_COURS" }
     val browserSettings by browserVm.settings.collectAsState()
     val bookmarked = browserVm.isCurrentTabBookmarked()
     val focusManager = LocalFocusManager.current
@@ -401,7 +409,9 @@ fun ChromeOmnibox(
                 browserVm = browserVm,
                 onOpenScreen = onOpenScreen,
                 bookmarked = bookmarked,
-                onPageInfo = { pageInfoOpen = true }
+                onPageInfo = { pageInfoOpen = true },
+                activeDownloads = activeDownloads,
+                extensionCount = extensions.value.size
             )
         }
     }
@@ -518,57 +528,135 @@ private fun BrowserMenu(
     browserVm: BrowserViewModel,
     onOpenScreen: (Screen) -> Unit,
     bookmarked: Boolean,
-    onPageInfo: () -> Unit
+    onPageInfo: () -> Unit,
+    activeDownloads: Int,
+    extensionCount: Int
 ) {
-    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
+    if (!expanded) return
+    val density = LocalDensity.current
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(with(density) { 4.dp.roundToPx() }, with(density) { 52.dp.roundToPx() }),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 3.dp,
+            shadowElevation = 8.dp,
+            border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.width(268.dp)
         ) {
-            IconButton(onClick = { browserVm.goForward(); onDismiss() }) {
-                Icon(Icons.Filled.ArrowForward, contentDescription = "Avancer")
-            }
-            IconButton(onClick = { browserVm.toggleBookmark(); onDismiss() }) {
-                Icon(
-                    if (bookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
-                    contentDescription = "Ajouter aux favoris",
-                    tint = if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            IconButton(onClick = { browserVm.savePageArchive(); onDismiss() }) {
-                Icon(Icons.Filled.Download, contentDescription = "Télécharger la page")
-            }
-            IconButton(onClick = { onDismiss(); onPageInfo() }) {
-                Icon(Icons.Filled.Info, contentDescription = "Infos sur la page")
-            }
-            IconButton(onClick = { browserVm.reload(); onDismiss() }) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Actualiser")
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    QuickAction(Icons.Filled.ArrowForward, "Avancer") { browserVm.goForward(); onDismiss() }
+                    QuickAction(
+                        if (bookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
+                        "Ajouter aux favoris",
+                        tint = if (bookmarked) MaterialTheme.colorScheme.primary else null
+                    ) { browserVm.toggleBookmark(); onDismiss() }
+                    QuickAction(Icons.Filled.Download, "Télécharger la page") { browserVm.savePageArchive(); onDismiss() }
+                    QuickAction(Icons.Filled.Info, "Infos sur la page") { onPageInfo(); onDismiss() }
+                    QuickAction(Icons.Rounded.Refresh, "Actualiser") { browserVm.reload(); onDismiss() }
+                }
+                androidx.compose.material3.HorizontalDivider()
+                MenuRow(Icons.Filled.Add, "Nouvel onglet") { browserVm.newTab(false); onDismiss() }
+                MenuRow(Icons.Filled.VisibilityOff, "Nouvel onglet de navigation privée") { browserVm.newTab(true); onDismiss() }
+                androidx.compose.material3.HorizontalDivider()
+                MenuRow(Icons.Filled.History, "Historique") { onOpenScreen(Screen.HISTORY); onDismiss() }
+                MenuRow(
+                    Icons.Filled.Download,
+                    "Téléchargements",
+                    badge = if (activeDownloads > 0) "$activeDownloads actif" + if (activeDownloads > 1) "s" else "" else null
+                ) { onOpenScreen(Screen.DOWNLOADS); onDismiss() }
+                MenuRow(Icons.Filled.StarBorder, "Favoris") { onOpenScreen(Screen.BOOKMARKS); onDismiss() }
+                MenuRow(Icons.Filled.Explore, "Découvrir (Google)") {
+                    browserVm.openUrl("https://news.google.com/foryou?hl=fr&gl=FR&ceid=FR:fr")
+                    onDismiss()
+                }
+                MenuRow(
+                    Icons.Outlined.Extension,
+                    "Extensions",
+                    badge = if (extensionCount > 0) extensionCount.toString() else null
+                ) { onOpenScreen(Screen.EXTENSIONS); onDismiss() }
+                androidx.compose.material3.HorizontalDivider()
+                MenuRow(
+                    Icons.Filled.Computer,
+                    if (browserVm.currentTab()?.desktopMode == true) "Version mobile" else "Version pour ordinateur"
+                ) { browserVm.toggleDesktop(); onDismiss() }
+                MenuRow(Icons.Filled.Search, "Rechercher sur la page") { browserVm.showFind(); onDismiss() }
+                androidx.compose.material3.HorizontalDivider()
+                MenuRow(Icons.Filled.Settings, "Paramètres", emphasized = true) { onOpenScreen(Screen.SETTINGS); onDismiss() }
             }
         }
-        androidx.compose.material3.HorizontalDivider()
-        DropdownMenuItem(text = { Text("Nouvel onglet") }, leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }, onClick = { browserVm.newTab(false); onDismiss() })
-        DropdownMenuItem(text = { Text("Nouvel onglet de navigation privée") }, onClick = { browserVm.newTab(true); onDismiss() })
-        androidx.compose.material3.HorizontalDivider()
-        DropdownMenuItem(text = { Text("Historique") }, onClick = { onOpenScreen(Screen.HISTORY); onDismiss() })
-        DropdownMenuItem(text = { Text("Téléchargements") }, onClick = { onOpenScreen(Screen.DOWNLOADS); onDismiss() })
-        DropdownMenuItem(text = { Text("Favoris") }, onClick = { onOpenScreen(Screen.BOOKMARKS); onDismiss() })
-        DropdownMenuItem(
-            text = { Text("Découvrir (Google)") },
-            leadingIcon = { Icon(Icons.Filled.Explore, contentDescription = null) },
-            onClick = {
-                browserVm.openUrl("https://news.google.com/foryou?hl=fr&gl=FR&ceid=FR:fr")
-                onDismiss()
-            }
+    }
+}
+
+@Composable
+private fun QuickAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    tint: androidx.compose.ui.graphics.Color? = null,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(44.dp)) {
+        Icon(
+            icon,
+            contentDescription = description,
+            modifier = Modifier.size(20.dp),
+            tint = tint ?: MaterialTheme.colorScheme.onSurface
         )
-        DropdownMenuItem(text = { Text("Extensions") }, onClick = { onOpenScreen(Screen.EXTENSIONS); onDismiss() })
-        androidx.compose.material3.HorizontalDivider()
-        DropdownMenuItem(
-            text = { Text(if (browserVm.currentTab()?.desktopMode == true) "Version mobile" else "Version pour ordinateur") },
-            onClick = { browserVm.toggleDesktop(); onDismiss() }
+    }
+}
+
+@Composable
+private fun MenuRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    badge: String? = null,
+    emphasized: Boolean = false,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        DropdownMenuItem(text = { Text("Rechercher sur la page") }, onClick = { browserVm.showFind(); onDismiss() })
-        androidx.compose.material3.HorizontalDivider()
-        DropdownMenuItem(text = { Text("Paramètres") }, onClick = { onOpenScreen(Screen.SETTINGS); onDismiss() })
+        Spacer(Modifier.width(16.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (emphasized) androidx.compose.ui.text.font.FontWeight.Medium else null,
+            modifier = Modifier.weight(1f)
+        )
+        if (badge != null) {
+            Text(
+                badge,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                        RoundedCornerShape(50)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
     }
 }
 
