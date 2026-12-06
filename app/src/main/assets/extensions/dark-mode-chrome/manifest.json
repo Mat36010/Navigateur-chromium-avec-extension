@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Vibe Dark Mode",
+  "version": "1.0.0",
+  "description": "Mode sombre de page (démonstration extension Chrome MV3 pour VibeChrome).",
+  "permissions": ["storage"],
+  "icons": {},
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Vibe Dark Mode"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "manifest_version": 2,
+  "name": "Vibe Page Inspector",
+  "version": "1.0.0",
+  "description": "Inspecteur de page : compteur de mots, nombre de liens, infos (démonstration add-on Firefox WebExtensions pour VibeChrome).",
+  "permissions": ["storage", "activeTab"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "page-inspector@vibe.chrome",
+      "strict_min_version": "109.0"
+    }
+  },
+  "browser_action": {
+    "default_popup": "popup.html",
+    "default_title": "Vibe Page Inspector"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
