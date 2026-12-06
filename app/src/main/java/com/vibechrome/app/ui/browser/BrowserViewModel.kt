@@ -1,0 +1,134 @@
+package com.vibechrome.app.ui.browser
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.vibechrome.app.VibeChromeApp
+import com.vibechrome.app.browser.TabManager
+import com.vibechrome.app.browser.TabState
+import com.vibechrome.app.data.repo.BookmarkRepository
+import com.vibechrome.app.data.repo.HistoryRepository
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class BrowserViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val app = application as VibeChromeApp
+    val tabManager: TabManager = app.tabManager
+    private val bookmarkRepository: BookmarkRepository = app.bookmarkRepository
+    private val historyRepository: HistoryRepository = app.historyRepository
+
+    var omniboxText by mutableStateOf("")
+        private set
+
+    var findVisible by mutableStateOf(false)
+        private set
+
+    var findText by mutableStateOf("")
+        private set
+
+    val bookmarks: StateFlow<List<com.vibechrome.app.data.db.BookmarkEntity>> =
+        bookmarkRepository.observeAll().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val history: StateFlow<List<com.vibechrome.app.data.db.HistoryEntity>> =
+        historyRepository.observeAll().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    init {
+        if (tabManager.currentTab == null) {
+            tabManager.createTab(isPrivate = false, url = tabManager.homeUrl())
+        }
+        omniboxText = tabManager.currentTab?.url ?: ""
+    }
+
+    fun currentTab(): TabState? = tabManager.currentTab
+
+    fun onOmniboxChange(value: String) {
+        omniboxText = value
+    }
+
+    fun syncOmnibox() {
+        omniboxText = currentTab()?.url ?: ""
+    }
+
+    fun submitOmnibox() {
+        val tab = currentTab() ?: return
+        tabManager.load(tab, omniboxText)
+        syncOmnibox()
+    }
+
+    fun newTab(isPrivate: Boolean) {
+        tabManager.createTab(isPrivate = isPrivate, url = tabManager.homeUrl())
+    }
+
+    fun closeTab(id: Long) {
+        tabManager.closeTab(id)
+        syncOmnibox()
+    }
+
+    fun selectTab(id: Long) {
+        tabManager.selectTab(id)
+        syncOmnibox()
+    }
+
+    fun goBack() {
+        currentTab()?.webView?.goBack()
+    }
+
+    fun goForward() {
+        currentTab()?.webView?.goForward()
+    }
+
+    fun reload() {
+        currentTab()?.webView?.reload()
+    }
+
+    fun goHome() {
+        val tab = currentTab() ?: return
+        tabManager.load(tab, tabManager.homeUrl())
+    }
+
+    fun toggleDesktop() {
+        val tab = currentTab() ?: return
+        tabManager.toggleDesktop(tab)
+    }
+
+    fun toggleBookmark() {
+        val tab = currentTab() ?: return
+        viewModelScope.launch {
+            if (bookmarks.value.any { it.url == tab.url }) {
+                bookmarkRepository.remove(tab.url)
+            } else {
+                bookmarkRepository.add(tab.url, tab.title)
+            }
+        }
+    }
+
+    fun isCurrentTabBookmarked(): Boolean {
+        val tab = currentTab() ?: return false
+        return bookmarks.value.any { it.url == tab.url }
+    }
+
+    fun showFind() {
+        findVisible = true
+    }
+
+    fun hideFind() {
+        findVisible = false
+        currentTab()?.webView?.clearMatches()
+        findText = ""
+    }
+
+    fun onFindChange(text: String) {
+        findText = text
+        currentTab()?.let { tabManager.findInPage(it, text) }
+    }
+
+    fun findNext(forward: Boolean) {
+        currentTab()?.let { tabManager.findNext(it, forward) }
+    }
+}

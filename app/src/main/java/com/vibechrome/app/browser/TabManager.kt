@@ -1,0 +1,419 @@
+package com.vibechrome.app.browser
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.vibechrome.app.data.prefs.BrowserSettings
+import com.vibechrome.app.data.repo.HistoryRepository
+import com.vibechrome.app.data.repo.DownloadRepository
+import com.vibechrome.app.extensions.ChromeBridgeJs
+import com.vibechrome.app.extensions.HybridExtensionEngine
+import com.vibechrome.app.extensions.TabsBridge
+import com.vibechrome.app.extensions.UrlPatternMatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+
+class TabState(val id: Long, val isPrivate: Boolean) {
+    var url by mutableStateOf("about:blank")
+    var title by mutableStateOf("Nouvel onglet")
+    var progress by mutableStateOf(100)
+    var canGoBack by mutableStateOf(false)
+    var canGoForward by mutableStateOf(false)
+    var desktopMode by mutableStateOf(false)
+    var findMatches by mutableStateOf(0)
+    var findActive by mutableStateOf(0)
+    var webView: WebView? = null
+}
+
+class TabManager(
+    private val context: Context,
+    private val settingsProvider: () -> BrowserSettings,
+    private val engine: HybridExtensionEngine,
+    private val blocker: TrackerBlocker,
+    private val historyRepository: HistoryRepository,
+    private val downloadRepository: DownloadRepository
+) : TabsBridge {
+
+    val tabs = mutableListOf<TabState>()
+    var currentTabId by mutableStateOf<Long?>(null)
+    var tabsVersion by mutableStateOf(0)
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private var nextTabId = 1L
+
+    init {
+        engine.tabsBridge = this
+    }
+
+    val currentTab: TabState?
+        get() = tabs.firstOrNull { it.id == currentTabId }
+
+    fun createTab(isPrivate: Boolean, url: String? = null): TabState {
+        val tab = TabState(nextTabId++, isPrivate)
+        tab.desktopMode = settingsProvider().desktopByDefault
+        tabs.add(tab)
+        tabsVersion++
+        currentTabId = tab.id
+        ensureWebView(tab)
+        if (url != null) load(tab, url)
+        return tab
+    }
+
+    fun selectTab(id: Long) {
+        currentTabId = id
+        tabsVersion++
+    }
+
+    fun closeTab(id: Long) {
+        val index = tabs.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val tab = tabs.removeAt(index)
+        tab.webView?.apply {
+            stopLoading()
+            destroy()
+        }
+        tab.webView = null
+        tabsVersion++
+        if (currentTabId == id) {
+            currentTabId = tabs.lastOrNull()?.id
+            tabsVersion++
+        }
+        if (tabs.isEmpty()) createTab(isPrivate = false)
+    }
+
+    fun closeAll() {
+        tabs.toList().forEach { closeTab(it.id) }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    fun ensureWebView(tab: TabState): WebView {
+        tab.webView?.let { return it }
+        val settings = settingsProvider()
+        val webView = WebView(context)
+        webView.layoutParams = ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        webView.settings.apply {
+            javaScriptEnabled = settings.javascriptEnabled
+            domStorageEnabled = true
+            loadsImagesAutomatically = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            builtInZoomControls = true
+            displayZoomControls = false
+            setSupportMultipleWindows(false)
+            javaScriptCanOpenWindowsAutomatically = settings.popupsAllowed
+            mediaPlaybackRequiresUserGesture = true
+            allowFileAccess = true
+            textZoom = settings.textZoomPercent
+            userAgentString = if (tab.desktopMode) DESKTOP_USER_AGENT else WebSettings.getDefaultUserAgent(context)
+            if (settings.forceDark) {
+                @Suppress("DEPRECATION")
+                this@apply.forceDark = WebSettings.FORCE_DARK_ON
+            }
+        }
+        if (!tab.isPrivate) {
+            CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled)
+        } else {
+            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+        }
+        webView.addJavascriptInterface(engine.bridge, "VibeChromeBridge")
+        webView.webViewClient = createClient(tab)
+        webView.webChromeClient = createChromeClient(tab)
+        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            scope.launch { downloadRepository.enqueue(url, contentDisposition, mimeType) }
+        }
+        webView.setFindListener { activeMatch, nbMatches, _ ->
+            tab.findActive = activeMatch
+            tab.findMatches = nbMatches
+        }
+        tab.webView = webView
+        return webView
+    }
+
+    private fun createClient(tab: TabState): WebViewClient {
+        return object : WebViewClient() {
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                val scheme = request.url.scheme?.lowercase()
+                if (scheme !in listOf("http", "https", "about", "file", "data")) {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
+                    }
+                    return true
+                }
+                val settings = settingsProvider()
+                if (settings.httpsOnly && scheme == "http") {
+                    val upgraded = url.replaceFirst("http://", "https://")
+                    view.loadUrl(upgraded, dntHeaders())
+                    return true
+                }
+                return false
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                tab.url = url
+                tab.progress = 10
+                injectForPage(view, url, runAt = "document_start")
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                tab.url = url
+                tab.title = view.title ?: url
+                tab.progress = 100
+                tab.canGoBack = view.canGoBack()
+                tab.canGoForward = view.canGoForward()
+                injectForPage(view, url, runAt = "document_end")
+                mainHandler.postDelayed({
+                    injectForPage(view, url, runAt = "document_idle")
+                }, 250)
+                if (!tab.isPrivate && url.startsWith("http")) {
+                    scope.launch(Dispatchers.IO) {
+                        historyRepository.record(url, view.title ?: url)
+                    }
+                }
+            }
+
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                val settings = settingsProvider()
+                if (settings.trackerBlocking) {
+                    val blocked = blocker.shouldBlock(request.url.toString(), engine.blockedUrlPatterns())
+                    if (blocked) {
+                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                    }
+                } else {
+                    val patterns = engine.blockedUrlPatterns()
+                    if (patterns.isNotEmpty() && blocker.shouldBlock(request.url.toString(), patterns)) {
+                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                    }
+                }
+                return null
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                tab.url = url
+                tab.canGoBack = view.canGoBack()
+                tab.canGoForward = view.canGoForward()
+            }
+        }
+    }
+
+    private fun createChromeClient(tab: TabState): WebChromeClient {
+        return object : WebChromeClient() {
+
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                tab.progress = newProgress
+            }
+
+            override fun onReceivedTitle(view: WebView, title: String?) {
+                tab.title = title ?: view.url ?: "Sans titre"
+            }
+
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String,
+                callback: GeolocationPermissions.Callback
+            ) {
+                val allowed = settingsProvider().locationAllowed
+                callback.invoke(origin, allowed, false)
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val settings = settingsProvider()
+                val resources = request.resources.filter {
+                    (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE && settings.cameraAllowed) ||
+                        (it == PermissionRequest.RESOURCE_AUDIO_CAPTURE && settings.micAllowed)
+                }
+                mainHandler.post {
+                    if (resources.isNotEmpty()) request.grant(resources.toTypedArray())
+                    else request.deny()
+                }
+            }
+        }
+    }
+
+    private fun dntHeaders(): Map<String, String> =
+        if (settingsProvider().doNotTrack) mapOf("DNT" to "1") else emptyMap()
+
+    fun injectForPage(view: WebView, url: String, runAt: String) {
+        if (!url.startsWith("http")) return
+        val active = engine.activeExtensions()
+        active.forEach { ext ->
+            val defs = ext.contentScripts.filter { it.runAt == runAt && UrlPatternMatcher.matchesAny(url, it.matches) }
+            if (defs.isEmpty()) return@forEach
+            view.evaluateJavascript(ChromeBridgeJs.build(ext.id), null)
+            defs.forEach { def ->
+                def.js.forEach { file ->
+                    engine.readExtensionFile(ext.id, file)?.let { code ->
+                        view.evaluateJavascript(wrapUserCode(ext.id, code), null)
+                    }
+                }
+                def.css.forEach { file ->
+                    engine.readExtensionFile(ext.id, file)?.let { css ->
+                        view.evaluateJavascript(injectCss(css), null)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun wrapUserCode(extId: String, code: String): String =
+        "(function(){ try { window.__vibeExtId = '$extId';\n$code\n} catch(e) { console.error('Extension error', e); } })();"
+
+    private fun injectCss(css: String): String =
+        "(function(){ var s=document.createElement('style'); s.textContent=${JSONObject.quote(css)}; document.head.appendChild(s); })();"
+
+    fun load(tab: TabState, rawInput: String) {
+        val target = resolveInput(rawInput)
+        tab.url = target
+        ensureWebView(tab).loadUrl(target, dntHeaders())
+    }
+
+    fun resolveInput(rawInput: String): String {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return homeUrl()
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed
+        if (trimmed.startsWith("about:") || trimmed.startsWith("file:")) return trimmed
+        val looksLikeUrl = trimmed.matches(Regex("^[a-zA-Z0-9][a-zA-Z0-9.-]*\\.[a-zA-Z]{2,}(/.*)?$"))
+        if (looksLikeUrl) {
+            val withScheme = "https://$trimmed"
+            return if (settingsProvider().httpsOnly) withScheme else withScheme
+        }
+        return settingsProvider().searchEngine().searchUrl(trimmed)
+    }
+
+    fun homeUrl(): String = "https://duckduckgo.com"
+
+    fun toggleDesktop(tab: TabState) {
+        tab.desktopMode = !tab.desktopMode
+        tab.webView?.settings?.userAgentString =
+            if (tab.desktopMode) DESKTOP_USER_AGENT else WebSettings.getDefaultUserAgent(context)
+        tab.webView?.reload()
+    }
+
+    fun findInPage(tab: TabState, text: String) {
+        val webView = tab.webView ?: return
+        if (text.isBlank()) {
+            webView.clearMatches()
+            tab.findMatches = 0
+        } else {
+            webView.findAllAsync(text)
+        }
+    }
+
+    fun findNext(tab: TabState, forward: Boolean) {
+        if (forward) tab.webView?.findNext(true) else tab.webView?.findNext(false)
+    }
+
+    fun applySettings(settings: BrowserSettings) {
+        tabs.forEach { tab ->
+            tab.webView?.settings?.apply {
+                javaScriptEnabled = settings.javascriptEnabled
+                textZoom = settings.textZoomPercent
+                if (settings.forceDark) {
+                    @Suppress("DEPRECATION")
+                    forceDark = WebSettings.FORCE_DARK_ON
+                } else {
+                    @Suppress("DEPRECATION")
+                    forceDark = WebSettings.FORCE_DARK_OFF
+                }
+            }
+            tab.webView?.let { CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled) }
+        }
+    }
+
+    fun clearBrowsingData(history: Boolean, cookies: Boolean, cache: Boolean, since: Long) {
+        if (history) {
+            scope.launch {
+                historyRepository.clearSince(
+                    if (since <= 0L) com.vibechrome.app.data.repo.ClearPeriod.ALL_TIME
+                    else com.vibechrome.app.data.repo.ClearPeriod.LAST_DAY
+                )
+            }
+        }
+        if (cookies) {
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+        }
+        if (cache) {
+            tabs.forEach { it.webView?.clearCache(true) }
+        }
+    }
+
+    override fun sendMessageToTab(tabId: Long, msgJson: String, extId: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: currentTab
+        val webView = tab?.webView ?: return
+        val payload = runCatching {
+            JSONObject(msgJson).let { envelope ->
+                envelope.optJSONObject("payload")?.toString() ?: msgJson
+            }
+        }.getOrDefault(msgJson)
+        mainHandler.post {
+            webView.evaluateJavascript(
+                "window.__vibeDispatchMessage && window.__vibeDispatchMessage('$extId', ${JSONObject.quote(payload)});",
+                null
+            )
+        }
+    }
+
+    override fun executeScriptInTab(tabId: Long, code: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: currentTab
+        tab?.webView?.let { webView ->
+            mainHandler.post {
+                webView.evaluateJavascript(code, null)
+            }
+        }
+    }
+
+    override fun queryTabs(): String {
+        val arr = JSONArray()
+        tabs.forEach { tab ->
+            arr.put(
+                JSONObject()
+                    .put("id", tab.id)
+                    .put("title", tab.title)
+                    .put("url", tab.url)
+                    .put("active", tab.id == currentTabId)
+                    .put("incognito", tab.isPrivate)
+            )
+        }
+        return arr.toString()
+    }
+
+    override fun createTab(propsJson: String): String {
+        val props = runCatching { JSONObject(propsJson) }.getOrNull()
+        val url = props?.optString("url")?.takeIf { it.isNotBlank() }
+        val tab = createTab(isPrivate = false, url = url)
+        return JSONObject().put("id", tab.id).put("url", tab.url).toString()
+    }
+
+    companion object {
+        const val DESKTOP_USER_AGENT =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+}

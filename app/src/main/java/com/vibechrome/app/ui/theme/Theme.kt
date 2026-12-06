@@ -1,4 +1,4 @@
-package com.vibebrowser.app.ui.theme
+package com.vibechrome.app.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -44,7 +44,7 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun VibeBrowserTheme(
+fun VibeChromeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit
