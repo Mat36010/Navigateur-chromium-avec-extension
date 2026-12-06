@@ -175,10 +175,13 @@
       hasWv ? 'fail' : 'ok', '');
   }
 
-  function reportStorage(passed) {
+  var storageReported = false;
+  function reportStorage(passed, detail) {
+    if (storageReported) return;
+    storageReported = true;
     addResult('t-storage', 'chrome.storage.local',
       passed ? 'Écriture puis lecture réussies, stockage isolé par extension fonctionnel.'
-             : 'Le roundtrip storage.local a échoué.',
+             : (detail || 'Le roundtrip storage.local a échoué.'),
       passed ? 'ok' : 'fail', '');
   }
 
@@ -220,9 +223,12 @@
   }
 
   function bridgeReady(av) {
+    var extIds = [];
+    try { extIds = Object.keys(window.__vibeBridges || {}); } catch (e) {}
     addResult('t-bridge', 'Bridge chrome.* / browser.*',
       'Le bridge JavaScript unifié est injecté et disponible.', 'ok',
-      ((av.chrome ? 'chrome.* ' : '') + (av.browser ? 'browser.*' : '')).trim());
+      (((av.chrome ? 'chrome.* ' : '') + (av.browser ? 'browser.*' : '')).trim() +
+        (extIds.length ? ' · contextes : ' + extIds.join(', ') : '')));
 
     try {
       var u = chrome.runtime.getURL('content.js');
@@ -237,38 +243,57 @@
     if (chrome.storage && chrome.storage.local) {
       tryStorageRoundtrip();
     } else {
-      reportStorage(false);
+      reportStorage(false, 'chrome.storage indisponible dans le bridge.');
     }
+    setTimeout(function() { reportStorage(false, 'Test non exécuté (bridge apparu trop tard ?) — recharge la page.'); }, 5000);
 
-    checkDark();
-    setTimeout(checkDark, 1500);
-    setTimeout(checkDark, 3000);
+    checkDark(0);
+    setTimeout(function() { checkDark(1); }, 1500);
+    setTimeout(function() { checkDark(2); }, 3000);
   }
 
-  function checkDark() {
+  function checkDark(attempt) {
+    var flag = window.__vibeDarkReader === true;
     var inverted = false;
     try {
       inverted = getComputedStyle(document.documentElement).filter.indexOf('invert') !== -1;
     } catch (e) {}
-    addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
-      inverted ? 'Le filtre invert() + hue-rotate est appliqué : l\u2019extension force bien son thème sombre.'
-               : 'Filtre sombre pas encore détecté (l\u2019injection se fait à la fin du chargement) — nouvelle vérification automatique, ou active l\u2019extension via l\u2019icône puzzle puis recharge.',
-      inverted ? 'ok' : 'fail', '');
+    if (flag && inverted) {
+      addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
+        'Content script exécuté et filtre invert() + hue-rotate appliqué : l\u2019extension force bien son thème sombre.', 'ok', '');
+    } else if (flag) {
+      addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
+        'Content script exécuté (marqueur __vibeDarkReader détecté) mais filtre absent : le mode est peut-être désactivé dans le popup de l\u2019extension.', 'fail', '');
+    } else if (attempt < 2) {
+      addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
+        'Content script pas encore détecté (l\u2019injection arrive en fin de chargement) — vérification automatique en cours…', 'wait', '');
+    } else {
+      addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
+        'Content script JAMAIS injecté : l\u2019extension est-elle activée ? (Menu ⋮ → Extensions) Si elle est active, copie le rapport et le journal Diagnostic (Paramètres → 5 clics sur la version).', 'fail', '');
+    }
   }
 
-  function testAnalyzer() {
-    var loaded = window.__vibePageAnalyzer === true;
+  function testAnalyzer(finalRun) {
+    var flag = window.__vibePageAnalyzer === true;
     var selectors = ['#banner-ad', '.advert-slot', '.promo-banner'];
     var remaining = 0;
     selectors.forEach(function(s) {
       try { if (document.querySelector(s)) remaining++; } catch (e) {}
     });
-    addResult('t-analyzer', 'Page Analyzer (extension Firefox / browser.*)',
-      loaded
-        ? 'Content script chargé et à l\u2019écoute (marqueur __vibePageAnalyzer détecté). Le nettoyage des encarts se déclenche via le bouton « Nettoyer » du popup de l\u2019extension.'
-        : 'Content script non détecté : l\u2019extension Page Analyzer est-elle activée ? Recharge la page après activation.',
-      loaded ? 'ok' : 'fail',
-      remaining === 0 ? 'encarts déjà nettoyés' : remaining + ' encart(s) encore présents (normal avant nettoyage)');
+    if (flag) {
+      addResult('t-analyzer', 'Page Analyzer (extension Firefox / browser.*)',
+        'Content script chargé et à l\u2019écoute (marqueur __vibePageAnalyzer détecté). Le nettoyage des encarts se déclenche via le bouton « Nettoyer » du popup de l\u2019extension.',
+        'ok',
+        remaining === 0 ? 'encarts déjà nettoyés' : remaining + ' encart(s) encore présents (normal avant nettoyage)');
+    } else if (!finalRun) {
+      addResult('t-analyzer', 'Page Analyzer (extension Firefox / browser.*)',
+        'Content script pas encore détecté (injection document_idle) — vérification automatique en cours…', 'wait', '');
+    } else {
+      addResult('t-analyzer', 'Page Analyzer (extension Firefox / browser.*)',
+        'Content script JAMAIS injecté : l\u2019extension est-elle activée ? (Menu ⋮ → Extensions) Si elle est active, copie le rapport et le journal Diagnostic.',
+        'fail',
+        remaining + ' encart(s) encore présents');
+    }
   }
 
   function testTrackers() {
@@ -303,13 +328,19 @@
     testDom();
     testBridge();
     testTrackers();
-    setTimeout(testAnalyzer, 2500);
-    setTimeout(testAnalyzer, 4000);
+    setTimeout(function() { testAnalyzer(false); }, 2500);
+    setTimeout(function() { testAnalyzer(true); }, 4000);
   }
 
   document.getElementById('rerun').addEventListener('click', runAll);
   document.getElementById('copy').addEventListener('click', function() {
-    var report = 'VibeChrome — Rapport de test\n' + new Date().toLocaleString() + '\nUA: ' + navigator.userAgent + '\n\n';
+    var diag = '';
+    try {
+      diag = 'Bridges enregistrés : ' + Object.keys(window.__vibeBridges || {}).join(', ') +
+        ' | __vibeDarkReader=' + window.__vibeDarkReader +
+        ' | __vibePageAnalyzer=' + window.__vibePageAnalyzer + '\n\n';
+    } catch (e) {}
+    var report = 'VibeChrome — Rapport de test\n' + new Date().toLocaleString() + '\nUA: ' + navigator.userAgent + '\n' + diag;
     results.forEach(function(r) {
       report += '[' + (r.status === 'ok' ? 'OK ' : r.status === 'fail' ? 'ÉCHEC' : 'ATTENTE') + '] ' + r.title + (r.detail ? ' — ' + r.detail : '') + '\n';
     });
