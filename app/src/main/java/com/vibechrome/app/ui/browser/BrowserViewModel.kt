@@ -47,7 +47,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             tabManager.createTab(isPrivate = false, url = tabManager.homeUrl())
         }
         tabManager.pruneOldTabs()
-        omniboxText = tabManager.currentTab?.url ?: ""
+        val startUrl = tabManager.currentTab?.url ?: ""
+        omniboxText = if (startUrl == TabManager.START_PAGE_URL) "" else startUrl
     }
 
     fun toggleAddressBarPosition() {
@@ -69,7 +70,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun syncOmnibox() {
-        omniboxText = currentTab()?.url ?: ""
+        val url = currentTab()?.url ?: ""
+        omniboxText = if (url == TabManager.START_PAGE_URL) "" else url
     }
 
     fun submitOmnibox() {
