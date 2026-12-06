@@ -53,8 +53,8 @@ private enum class SettingsSection {
 }
 
 object BuildInfo {
-    const val VERSION_NAME = "0.2.1"
-    const val VERSION_CODE = 3
+    val VERSION_NAME = com.vibechrome.app.BuildConfig.VERSION_NAME
+    val VERSION_CODE = com.vibechrome.app.BuildConfig.VERSION_CODE
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -200,6 +200,10 @@ fun SettingsScreen(
                 SettingsSwitch("Caméra", settings.cameraAllowed) { settingsVm.setCameraAllowed(it) }
                 SettingsSwitch("Microphone", settings.micAllowed) { settingsVm.setMicAllowed(it) }
                 SettingsSwitch("Mode ordinateur par défaut", settings.desktopByDefault) { settingsVm.setDesktopByDefault(it) }
+                SettingsSwitch(
+                    "User-Agent navigateur (éviter \"navigateur intégré\")",
+                    settings.cleanUserAgent
+                ) { settingsVm.setCleanUserAgent(it) }
             }
 
             SettingsSection.APPEARANCE -> Column(modifier = Modifier.padding(padding).verticalScroll(rememberScrollState())) {

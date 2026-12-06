@@ -1,8 +1,14 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+}
+
+val versionProps = Properties().apply {
+    rootProject.file("version.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 
 android {
@@ -13,8 +19,12 @@ android {
         applicationId = "com.vibechrome.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.2.1"
+        versionCode = (versionProps.getProperty("versionCode") ?: "1").toInt()
+        versionName = versionProps.getProperty("versionName") ?: "0.1.0"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -64,4 +74,25 @@ dependencies {
 
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
+}
+
+tasks.register("bumpVersion") {
+    group = "versioning"
+    description = "Increments versionCode and the patch part of versionName in version.properties"
+    doLast {
+        val file = rootProject.file("version.properties")
+        val props = Properties().apply {
+            if (file.exists()) file.inputStream().use { load(it) }
+        }
+        val code = ((props.getProperty("versionCode") ?: "0").toInt()) + 1
+        val parts = (props.getProperty("versionName") ?: "0.0.0")
+            .split('.').map { it.toIntOrNull() ?: 0 }.toMutableList()
+        while (parts.size < 3) parts.add(0)
+        parts[2] += 1
+        val name = parts.joinToString(".")
+        props.setProperty("versionCode", code.toString())
+        props.setProperty("versionName", name)
+        file.outputStream().use { props.store(it, null) }
+        println("VibeChrome bumped to $name (versionCode $code)")
+    }
 }

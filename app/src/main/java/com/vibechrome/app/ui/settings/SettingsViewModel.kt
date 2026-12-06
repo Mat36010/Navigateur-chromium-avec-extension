@@ -29,6 +29,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setHttpsOnly(enabled: Boolean) = viewModelScope.launch { repository.setHttpsOnly(enabled) }
     fun setDoNotTrack(enabled: Boolean) = viewModelScope.launch { repository.setDoNotTrack(enabled) }
     fun setDesktopByDefault(enabled: Boolean) = viewModelScope.launch { repository.setDesktopByDefault(enabled) }
+    fun setCleanUserAgent(enabled: Boolean) = viewModelScope.launch { repository.setCleanUserAgent(enabled) }
     fun setHomeButtonEnabled(enabled: Boolean) = viewModelScope.launch { repository.setHomeButtonEnabled(enabled) }
     fun setHomepageUrl(url: String) = viewModelScope.launch { repository.setHomepageUrl(url) }
     fun setLanguage(code: String) = viewModelScope.launch { repository.setLanguage(code) }

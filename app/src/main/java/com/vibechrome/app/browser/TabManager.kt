@@ -133,7 +133,11 @@ class TabManager(
             mediaPlaybackRequiresUserGesture = true
             allowFileAccess = true
             textZoom = settings.textZoomPercent
-            userAgentString = if (tab.desktopMode) DESKTOP_USER_AGENT else WebSettings.getDefaultUserAgent(context)
+            userAgentString = when {
+                tab.desktopMode -> DESKTOP_USER_AGENT
+                settings.cleanUserAgent -> mobileUserAgent()
+                else -> WebSettings.getDefaultUserAgent(context)
+            }
             if (settings.forceDark) {
                 @Suppress("DEPRECATION")
                 this@apply.forceDark = WebSettings.FORCE_DARK_ON
@@ -394,8 +398,11 @@ class TabManager(
 
     fun toggleDesktop(tab: TabState) {
         tab.desktopMode = !tab.desktopMode
-        tab.webView?.settings?.userAgentString =
-            if (tab.desktopMode) DESKTOP_USER_AGENT else WebSettings.getDefaultUserAgent(context)
+        tab.webView?.settings?.userAgentString = when {
+            tab.desktopMode -> DESKTOP_USER_AGENT
+            settingsProvider().cleanUserAgent -> mobileUserAgent()
+            else -> WebSettings.getDefaultUserAgent(context)
+        }
         DiagnosticLogger.log(
             DiagnosticCategory.WEBVIEW,
             DiagnosticLevel.INFO,
@@ -429,6 +436,12 @@ class TabManager(
                 } else {
                     @Suppress("DEPRECATION")
                     forceDark = WebSettings.FORCE_DARK_OFF
+                }
+                if (!tab.desktopMode) {
+                    userAgentString = when {
+                        settings.cleanUserAgent -> mobileUserAgent()
+                        else -> WebSettings.getDefaultUserAgent(context)
+                    }
                 }
             }
             tab.webView?.let { CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled) }
@@ -499,6 +512,11 @@ class TabManager(
         val tab = createTab(isPrivate = false, url = url)
         return JSONObject().put("id", tab.id).put("url", tab.url).toString()
     }
+
+    private fun mobileUserAgent(): String =
+        WebSettings.getDefaultUserAgent(context)
+            .replace("; wv", "")
+            .replace("Version/4.0 ", "")
 
     companion object {
         const val START_PAGE_URL = "about:vibechrome-start"

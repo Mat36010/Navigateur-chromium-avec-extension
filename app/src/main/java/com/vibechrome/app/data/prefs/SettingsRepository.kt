@@ -75,6 +75,7 @@ data class BrowserSettings(
     val httpsOnly: Boolean = false,
     val doNotTrack: Boolean = false,
     val desktopByDefault: Boolean = false,
+    val cleanUserAgent: Boolean = false,
     val homeButtonEnabled: Boolean = true,
     val homepageUrl: String = "",
     val language: String = "system",
@@ -109,6 +110,7 @@ class SettingsRepository(private val context: Context) {
         val httpsOnly = booleanPreferencesKey("https_only")
         val doNotTrack = booleanPreferencesKey("do_not_track")
         val desktopByDefault = booleanPreferencesKey("desktop_by_default")
+        val cleanUserAgent = booleanPreferencesKey("clean_user_agent")
         val homeButtonEnabled = booleanPreferencesKey("home_button_enabled")
         val homepageUrl = stringPreferencesKey("homepage_url")
         val language = stringPreferencesKey("language")
@@ -138,6 +140,7 @@ class SettingsRepository(private val context: Context) {
             httpsOnly = p[Keys.httpsOnly] ?: false,
             doNotTrack = p[Keys.doNotTrack] ?: false,
             desktopByDefault = p[Keys.desktopByDefault] ?: false,
+            cleanUserAgent = p[Keys.cleanUserAgent] ?: false,
             homeButtonEnabled = p[Keys.homeButtonEnabled] ?: true,
             homepageUrl = p[Keys.homepageUrl] ?: "",
             language = p[Keys.language] ?: "system",
@@ -183,6 +186,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setHttpsOnly(enabled: Boolean) = context.dataStore.edit { it[Keys.httpsOnly] = enabled }
     suspend fun setDoNotTrack(enabled: Boolean) = context.dataStore.edit { it[Keys.doNotTrack] = enabled }
     suspend fun setDesktopByDefault(enabled: Boolean) = context.dataStore.edit { it[Keys.desktopByDefault] = enabled }
+    suspend fun setCleanUserAgent(enabled: Boolean) = context.dataStore.edit { it[Keys.cleanUserAgent] = enabled }
     suspend fun setHomeButtonEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.homeButtonEnabled] = enabled }
     suspend fun setHomepageUrl(url: String) = context.dataStore.edit { it[Keys.homepageUrl] = url.trim() }
     suspend fun setLanguage(code: String) = context.dataStore.edit { it[Keys.language] = code }
