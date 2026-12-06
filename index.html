@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VibeBrowser — Navigateur Android avec moteur d'extensions</title>
+<meta name="description" content="VibeBrowser : un navigateur web Android natif (Kotlin + Jetpack Compose) basé sur WebView, avec un moteur d'extensions compatible Chromium manifest.json v3.">
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg-card: #131a30;
+    --accent: #1a73e8;
+    --accent-soft: #a8c8ff;
+    --text: #e8eefc;
+    --muted: #9fb0d0;
+    --border: rgba(168, 200, 255, 0.15);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+  }
+  .container { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(11, 16, 32, 0.85);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  nav { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; }
+  .logo svg { width: 28px; height: 28px; }
+  nav ul { display: flex; gap: 22px; list-style: none; }
+  nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
+  nav a:hover { color: var(--accent-soft); }
+
+  .hero { padding: 96px 0 72px; text-align: center; position: relative; overflow: hidden; }
+  .hero::before {
+    content: ""; position: absolute; inset: -40% 0 auto; height: 520px;
+    background: radial-gradient(600px 300px at 50% 0%, rgba(26, 115, 232, 0.28), transparent 70%);
+    pointer-events: none;
+  }
+  .hero .container { position: relative; }
+  .badge {
+    display: inline-block; padding: 5px 14px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--accent-soft);
+    font-size: 0.85rem; margin-bottom: 22px; background: rgba(26, 115, 232, 0.08);
+  }
+  h1 { font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.15; margin-bottom: 18px; }
+  h1 .grad {
+    background: linear-gradient(90deg, #4a9eff, #a8c8ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero p.sub { max-width: 640px; margin: 0 auto 34px; color: var(--muted); font-size: 1.12rem; }
+  .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block; padding: 12px 26px; border-radius: 10px;
+    text-decoration: none; font-weight: 600; font-size: 1rem;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 8px 24px rgba(26, 115, 232, 0.35); }
+  .btn-secondary { border: 1px solid var(--border); color: var(--text); background: rgba(255,255,255,0.03); }
+
+  section { padding: 64px 0; }
+  h2 { font-size: 1.9rem; margin-bottom: 8px; text-align: center; }
+  .section-sub { text-align: center; color: var(--muted); margin-bottom: 44px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px;
+    padding: 26px; transition: border-color .2s ease, transform .2s ease;
+  }
+  .card:hover { border-color: rgba(26, 115, 232, 0.5); transform: translateY(-3px); }
+  .card .icon { font-size: 1.7rem; margin-bottom: 12px; }
+  .card h3 { font-size: 1.12rem; margin-bottom: 8px; }
+  .card p { color: var(--muted); font-size: 0.95rem; }
+
+  .stack-row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 36px; }
+  .chip {
+    padding: 8px 16px; border-radius: 999px; border: 1px solid var(--border);
+    color: var(--accent-soft); font-size: 0.88rem; background: rgba(26, 115, 232, 0.06);
+  }
+
+  .roadmap { max-width: 720px; margin: 0 auto; }
+  .step { display: flex; gap: 18px; padding: 16px 0; border-bottom: 1px dashed var(--border); }
+  .step:last-child { border-bottom: none; }
+  .step .dot {
+    flex: 0 0 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.9rem;
+  }
+  .done { background: rgba(48, 209, 88, 0.15); color: #7ce896; }
+  .todo { background: rgba(26, 115, 232, 0.12); color: var(--accent-soft); }
+  .step h4 { font-size: 1.02rem; }
+  .step p { color: var(--muted); font-size: 0.92rem; }
+
+  footer { border-top: 1px solid var(--border); padding: 32px 0; text-align: center; color: var(--muted); font-size: 0.9rem; }
+  footer a { color: var(--accent-soft); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <nav>
+      <a class="logo" href="#">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" stroke="#1a73e8" stroke-width="2"/>
+          <path d="M12 2a10 10 0 0 1 0 20M12 2a10 10 0 0 0 0 20M2 12h20" stroke="#1a73e8" stroke-width="1.4"/>
+          <path d="M7 8l4 9 2-4.5L17 11" stroke="#a8c8ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        VibeBrowser
+      </a>
+      <ul>
+        <li><a href="#features">Fonctionnalités</a></li>
+        <li><a href="#extensions">Extensions</a></li>
+        <li><a href="#roadmap">Roadmap</a></li>
+        <li><a href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="container">
+      <span class="badge">🚧 En développement — Étape 1 validée</span>
+      <h1>Un navigateur Android.<br><span class="grad">Vos extensions web, enfin.</span></h1>
+      <p class="sub">
+        VibeBrowser est un navigateur 100&nbsp;% natif (Kotlin + Jetpack Compose) construit sur
+        <code>android.webkit.WebView</code>, qui embarque un moteur d'extensions compatible
+        avec la structure des extensions Chromium (<code>manifest.json</code> v3).
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">Voir le code source</a>
+        <a class="btn btn-secondary" href="https://github.com/Mat36010/Navigateur-chromium-avec-extension/pull/1">Suivre la PR Étape 1</a>
+      </div>
+    </div>
+  </div>
+
+  <section id="features">
+    <div class="container">
+      <h2>Fonctionnalités</h2>
+      <p class="section-sub">Tout ce qu'on attend d'un navigateur mobile moderne.</p>
+      <div class="grid">
+        <div class="card"><div class="icon">🌐</div><h3>Moteur WebView complet</h3><p>JavaScript, DOM Storage, zoom, navigation interne&nbsp;: les liens ne quittent jamais le navigateur.</p></div>
+        <div class="card"><div class="icon">🔍</div><h3>Barre d'adresse intelligente</h3><p>Saisissez une URL ou un terme de recherche&nbsp;: VibeBrowser détecte automatiquement et lance la recherche DuckDuckGo.</p></div>
+        <div class="card"><div class="icon">🗂️</div><h3>Multi-onglets</h3><p>Création, bascule et fermeture d'onglets avec liste et aperçu — à venir à l'étape 2.</p></div>
+        <div class="card"><div class="icon">🕵️</div><h3>Navigation privée</h3><p>Aucun historique ni cookie persistant en mode privé.</p></div>
+        <div class="card"><div class="icon">🛡️</div><h3>Blocage de traqueurs</h3><p>Interception des requêtes publicitaires et traqueurs via <code>shouldInterceptRequest</code>, avec liste d'hôtes configurable.</p></div>
+        <div class="card"><div class="icon">🎨</div><h3>Material 3 dynamique</h3><p>Interface Jetpack Compose, thème clair/sombre et couleurs dynamiques Android&nbsp;12+.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="extensions">
+    <div class="container">
+      <h2>Moteur d'extensions</h2>
+      <p class="section-sub">Compatible avec la structure des extensions Chromium manifest.json v3.</p>
+      <div class="grid">
+        <div class="card"><div class="icon">📦</div><h3>Installation .zip</h3><p>Importez une extension via le sélecteur de fichiers Android&nbsp;; elle est extraite dans l'espace privé de l'app et son manifeste est analysé.</p></div>
+        <div class="card"><div class="icon">⚙️</div><h3>content_scripts</h3><p>Injection automatique des fichiers JS/CSS dans les pages correspondant aux patterns <code>matches</code> (<code>*://*/*</code>, <code>*://*.exemple.com/*</code>…).</p></div>
+        <div class="card"><div class="icon">🔌</div><h3>Bridge chrome.*</h3><p>Polyfill JavaScript avec <code>chrome.storage.local</code>, <code>chrome.runtime.getURL</code>, <code>chrome.tabs.query</code> et <code>sendMessage</code>.</p></div>
+        <div class="card"><div class="icon">🪟</div><h3>Popups d'extensions</h3><p>Le <code>default_popup</code> de chaque extension s'ouvre dans un ModalBottomSheet avec son propre WebView relié au bridge.</p></div>
+      </div>
+      <div class="stack-row">
+        <span class="chip">Kotlin 2.0</span>
+        <span class="chip">Jetpack Compose — Material 3</span>
+        <span class="chip">MVVM + StateFlow</span>
+        <span class="chip">androidx.webkit</span>
+        <span class="chip">Room / DataStore</span>
+        <span class="chip">Gradle KTS</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="roadmap">
+    <div class="container">
+      <h2>Roadmap</h2>
+      <p class="section-sub">Le développement avance étape par étape.</p>
+      <div class="roadmap">
+        <div class="step"><div class="dot done">✓</div><div><h4>Étape 1 — Squelette compilable</h4><p>Gradle KTS, Material 3, MainActivity, barre d'adresse + WebView (DuckDuckGo par défaut).</p></div></div>
+        <div class="step"><div class="dot todo">2</div><div><h4>Étape 2 — Navigateur complet</h4><p>Multi-onglets, navigation privée, blocage de traqueurs.</p></div></div>
+        <div class="step"><div class="dot todo">3</div><div><h4>Étape 3 — Moteur d'extensions</h4><p>Import .zip, parsing manifest.json v3, écran de gestion, injection content_scripts.</p></div></div>
+        <div class="step"><div class="dot todo">4</div><div><h4>Étape 4 — Bridge chrome.* & popups</h4><p>Polyfill chrome.storage / runtime / tabs, popups dans ModalBottomSheet, extension de démonstration pré-packagée.</p></div></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container">
+    <p>VibeBrowser — Kotlin + Jetpack Compose + WebView ·
+      <a href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">Dépôt GitHub</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
