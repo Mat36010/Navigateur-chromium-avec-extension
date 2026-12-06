@@ -34,9 +34,24 @@
   nav { display: flex; align-items: center; justify-content: space-between; height: 64px; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; }
   .logo svg { width: 28px; height: 28px; }
-  nav ul { display: flex; gap: 22px; list-style: none; }
-  nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
-  nav a:hover { color: var(--accent-soft); }
+  .menu-btn {
+    background: none; border: none; cursor: pointer;
+    display: flex; flex-direction: column; gap: 5px; padding: 12px 10px;
+  }
+  .menu-btn span {
+    display: block; width: 26px; height: 2px; border-radius: 2px;
+    background: var(--text); transition: transform .2s ease, opacity .2s ease;
+  }
+  .menu-btn.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .menu-btn.open span:nth-child(2) { opacity: 0; }
+  .menu-btn.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .nav-drawer {
+    display: none; flex-direction: column; padding: 8px 0 18px;
+    border-top: 1px solid var(--border);
+  }
+  .nav-drawer.open { display: flex; }
+  .nav-drawer a { color: var(--muted); text-decoration: none; font-size: 1.02rem; padding: 12px 4px; }
+  .nav-drawer a:hover { color: var(--accent-soft); }
 
   .hero { padding: 96px 0 72px; text-align: center; position: relative; overflow: hidden; }
   .hero::before {
@@ -115,14 +130,17 @@
         </svg>
         VibeBrowser
       </a>
-      <ul>
-        <li><a href="#features">Fonctionnalités</a></li>
-        <li><a href="#extensions">Extensions</a></li>
-        <li><a href="#roadmap">Roadmap</a></li>
-        <li><a href="#archives">Archives</a></li>
-        <li><a href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">GitHub</a></li>
-      </ul>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
     </nav>
+    <div class="nav-drawer" id="navDrawer">
+      <a href="#features">Fonctionnalités</a>
+      <a href="#extensions">Extensions</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#archives">Archives</a>
+      <a href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">GitHub</a>
+    </div>
   </div>
 </header>
 
@@ -212,5 +230,21 @@
   </div>
 </footer>
 
+<script>
+  const menuBtn = document.getElementById('menuBtn');
+  const navDrawer = document.getElementById('navDrawer');
+  menuBtn.addEventListener('click', () => {
+    const open = navDrawer.classList.toggle('open');
+    menuBtn.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+  });
+  navDrawer.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', () => {
+      navDrawer.classList.remove('open');
+      menuBtn.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+</script>
 </body>
 </html>
