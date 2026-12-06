@@ -18,7 +18,7 @@ Ouvrir le projet dans Android Studio (Ladybug+), ou :
 ./gradlew :app:assembleDebug
 ```
 
-> Note : le wrapper Gradle (`gradle-wrapper.jar`) est régénéré automatiquement à l'ouverture du projet par Android Studio ; sinon lancer `gradle wrapper` avec une installation locale de Gradle 8.9+.
+> Prérequis : JDK 17 et Android SDK (API 35). Le wrapper Gradle 8.9 est inclus (`./gradlew`).
 
 ## Avancement
 
