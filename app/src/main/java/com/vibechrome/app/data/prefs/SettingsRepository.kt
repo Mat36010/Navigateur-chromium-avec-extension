@@ -68,14 +68,14 @@ data class BrowserSettings(
     val addressBarTop: Boolean = true,
     val textZoomPercent: Int = 100,
     val forceDark: Boolean = false,
-    val searchEngineId: String = "duckduckgo",
+    val searchEngineId: String = "google",
     val customEngines: List<SearchEngine> = emptyList(),
     val trackerBlocking: Boolean = true,
     val httpsOnly: Boolean = false,
     val doNotTrack: Boolean = false,
     val desktopByDefault: Boolean = false,
     val homeButtonEnabled: Boolean = true,
-    val homepageUrl: String = "https://duckduckgo.com",
+    val homepageUrl: String = "",
     val language: String = "system",
     val javascriptEnabled: Boolean = true,
     val cookiesEnabled: Boolean = true,
@@ -126,14 +126,14 @@ class SettingsRepository(private val context: Context) {
             addressBarTop = p[Keys.addressBarTop] ?: true,
             textZoomPercent = p[Keys.textZoom] ?: 100,
             forceDark = p[Keys.forceDark] ?: false,
-            searchEngineId = p[Keys.searchEngineId] ?: "duckduckgo",
+            searchEngineId = p[Keys.searchEngineId] ?: "google",
             customEngines = parseEngines(p[Keys.customEngines] ?: "[]"),
             trackerBlocking = p[Keys.trackerBlocking] ?: true,
             httpsOnly = p[Keys.httpsOnly] ?: false,
             doNotTrack = p[Keys.doNotTrack] ?: false,
             desktopByDefault = p[Keys.desktopByDefault] ?: false,
             homeButtonEnabled = p[Keys.homeButtonEnabled] ?: true,
-            homepageUrl = p[Keys.homepageUrl] ?: "https://duckduckgo.com",
+            homepageUrl = p[Keys.homepageUrl] ?: "",
             language = p[Keys.language] ?: "system",
             javascriptEnabled = p[Keys.javascript] ?: true,
             cookiesEnabled = p[Keys.cookies] ?: true,
@@ -200,7 +200,7 @@ class SettingsRepository(private val context: Context) {
         val currentSettings = current()
         context.dataStore.edit {
             it[Keys.customEngines] = enginesJson(currentSettings.customEngines.filterNot { e -> e.id == id })
-            if (currentSettings.searchEngineId == id) it[Keys.searchEngineId] = "duckduckgo"
+            if (currentSettings.searchEngineId == id) it[Keys.searchEngineId] = "google"
         }
     }
 }

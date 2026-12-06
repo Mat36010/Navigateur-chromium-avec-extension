@@ -96,6 +96,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         tabManager.load(tab, tabManager.homeUrl())
     }
 
+    fun openUrl(url: String) {
+        val tab = currentTab() ?: return
+        tabManager.load(tab, url)
+        syncOmnibox()
+    }
+
     fun toggleDesktop() {
         val tab = currentTab() ?: return
         tabManager.toggleDesktop(tab)

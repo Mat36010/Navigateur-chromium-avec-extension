@@ -53,8 +53,8 @@ private enum class SettingsSection {
 }
 
 object BuildInfo {
-    const val VERSION_NAME = "0.2.0"
-    const val VERSION_CODE = 2
+    const val VERSION_NAME = "0.2.1"
+    const val VERSION_CODE = 3
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -113,7 +113,12 @@ fun SettingsScreen(
                     }
                 }
                 item { SettingsEntry("Moteur de recherche", settings.searchEngine().name) { section = SettingsSection.SEARCH } }
-                item { SettingsEntry("Page d'accueil", settings.homepageUrl) { section = SettingsSection.HOMEPAGE } }
+                item {
+                    SettingsEntry(
+                        "Page d'accueil",
+                        settings.homepageUrl.ifBlank { "Page d'accueil VibeChrome" }
+                    ) { section = SettingsSection.HOMEPAGE }
+                }
                 item { SettingsEntry("Langue", AvailableLanguages.forCode(settings.language).label) { section = SettingsSection.LANGUAGE } }
                 item { SettingsEntry("Confidentialité et sécurité", "Effacer les données, blocage des traqueurs") { section = SettingsSection.PRIVACY } }
                 item { SettingsEntry("Paramètres du site", "JavaScript, cookies, autorisations") { section = SettingsSection.SITE } }
@@ -296,18 +301,19 @@ private fun HomepageSection(settingsVm: SettingsViewModel, settings: com.vibechr
         OutlinedTextField(
             value = url,
             onValueChange = { url = it },
-            label = { Text("https://exemple.com") },
+            label = { Text("Vide = page d'accueil VibeChrome") },
+            placeholder = { Text("https://exemple.com") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
         Row {
             Button(
-                onClick = { settingsVm.setHomepageUrl(url) },
-                enabled = url.isNotBlank()
+                onClick = { settingsVm.setHomepageUrl(url) }
             ) { Text("Enregistrer") }
             TextButton(onClick = {
-                settingsVm.setHomepageUrl("https://duckduckgo.com")
+                url = ""
+                settingsVm.setHomepageUrl("")
             }) { Text("Réinitialiser") }
         }
     }

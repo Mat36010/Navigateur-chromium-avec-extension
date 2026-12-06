@@ -104,7 +104,9 @@ fun BrowserScreen(
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (currentTab != null) {
+                if (currentTab != null && currentTab.url == com.vibechrome.app.browser.TabManager.START_PAGE_URL) {
+                    HomePage(browserVm = browserVm)
+                } else if (currentTab != null) {
                     WebViewHost(currentTab)
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

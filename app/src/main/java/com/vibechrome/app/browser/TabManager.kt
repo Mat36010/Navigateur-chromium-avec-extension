@@ -180,12 +180,14 @@ class TabManager(
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (url == "about:blank") return
                 tab.url = url
                 tab.progress = 10
                 injectForPage(view, url, runAt = "document_start")
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                if (url == "about:blank") return
                 tab.url = url
                 tab.title = view.title ?: url
                 tab.progress = 100
@@ -223,6 +225,7 @@ class TabManager(
             }
 
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+                if (url == "about:blank") return
                 if (url != tab.url && !isReload) {
                     DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Navigation : $url")
                 }
@@ -363,7 +366,12 @@ class TabManager(
     fun load(tab: TabState, rawInput: String) {
         val target = resolveInput(rawInput)
         tab.url = target
-        ensureWebView(tab).loadUrl(target, dntHeaders())
+        val webView = ensureWebView(tab)
+        if (target == START_PAGE_URL) {
+            webView.loadUrl("about:blank")
+        } else {
+            webView.loadUrl(target, dntHeaders())
+        }
     }
 
     fun resolveInput(rawInput: String): String {
@@ -381,7 +389,7 @@ class TabManager(
 
     fun homeUrl(): String {
         val homepage = settingsProvider().homepageUrl.trim()
-        return homepage.ifBlank { "https://duckduckgo.com" }
+        return homepage.ifBlank { START_PAGE_URL }
     }
 
     fun toggleDesktop(tab: TabState) {
@@ -493,6 +501,7 @@ class TabManager(
     }
 
     companion object {
+        const val START_PAGE_URL = "about:vibechrome-start"
         const val DESKTOP_USER_AGENT =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
