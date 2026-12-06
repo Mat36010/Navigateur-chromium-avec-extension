@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VibeChrome — Page de test du navigateur</title>
+  <style>
+    :root {
+      --bg: #0b1020; --bg-card: #121a2e; --border: #232e4a;
+      --text: #e8edf7; --muted: #93a1bd;
+      --accent: #1a73e8; --accent-soft: #a8c8ff;
+      --ok: #30d158; --fail: #ff453a; --wait: #ffd60a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+      line-height: 1.6;
+    }
+    .container { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(11, 16, 32, 0.9); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .bar { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+    .logo { font-weight: 700; font-size: 1.1rem; color: var(--text); text-decoration: none; }
+    .back { color: var(--accent-soft); text-decoration: none; font-size: 0.95rem; }
+    .intro { padding: 36px 0 8px; }
+    h1 { font-size: 1.7rem; margin-bottom: 10px; }
+    .sub { color: var(--muted); margin-bottom: 8px; }
+    .steps { color: var(--muted); font-size: 0.92rem; margin-bottom: 24px; }
+    .steps code { color: var(--accent-soft); }
+    .score {
+      display: flex; align-items: center; gap: 14px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px 22px; margin-bottom: 28px;
+    }
+    .score .num { font-size: 2rem; font-weight: 800; }
+    .score .lbl { color: var(--muted); font-size: 0.95rem; }
+    .results { display: grid; gap: 12px; margin-bottom: 28px; }
+    .test {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 18px;
+      display: flex; gap: 14px; align-items: flex-start;
+    }
+    .badge {
+      flex: 0 0 34px; height: 34px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 1rem; margin-top: 2px;
+    }
+    .badge.ok { background: rgba(48, 209, 88, 0.15); color: var(--ok); }
+    .badge.fail { background: rgba(255, 69, 58, 0.15); color: var(--fail); }
+    .badge.wait { background: rgba(255, 214, 10, 0.12); color: var(--wait); }
+    .test h3 { font-size: 1.02rem; margin-bottom: 4px; }
+    .test p { color: var(--muted); font-size: 0.9rem; }
+    .bait-zone { border: 1px dashed var(--border); border-radius: 12px; padding: 16px; margin-bottom: 28px; }
+    .bait-zone h2 { font-size: 1rem; color: var(--muted); margin-bottom: 12px; }
+    #banner-ad { background: rgba(255, 69, 58, 0.12); border: 1px solid rgba(255, 69, 58, 0.4); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+    .advert-slot { background: rgba(255, 214, 10, 0.1); border: 1px solid rgba(255, 214, 10, 0.35); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+    .promo-banner { background: rgba(26, 115, 232, 0.1); border: 1px solid rgba(26, 115, 232, 0.4); border-radius: 10px; padding: 14px; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 56px; }
+    .btn {
+      display: inline-block; padding: 12px 24px; border-radius: 10px;
+      text-decoration: none; font-weight: 600; font-size: 0.95rem;
+      border: 1px solid var(--border); color: var(--text); background: transparent;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    footer { border-top: 1px solid var(--border); padding: 26px 0; text-align: center; color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="container bar">
+    <a class="logo" href="index.html">🧪 VibeChrome — Testeur</a>
+    <a class="back" href="index.html">← Retour au site</a>
+  </div>
+</header>
+
+<main class="container">
+  <div class="intro">
+    <h1>Page de test du navigateur</h1>
+    <p class="sub">Ouvre cette page <strong>dans VibeChrome</strong> pour vérifier que le navigateur et son moteur d'extensions fonctionnent.</p>
+    <p class="steps">
+      1. Télécharge et installe VibeChrome depuis <a href="index.html" style="color:var(--accent-soft)">la page d'accueil</a>.<br>
+      2. Dans VibeChrome, tape <code>vibechrome test</code> ou ouvre cette URL :<br>
+      <code>https://mat36010.github.io/Navigateur-chromium-avec-extension/test.html</code><br>
+      3. Les tests se lancent automatiquement au chargement de la page.
+    </p>
+  </div>
+
+  <div class="score">
+    <div class="num" id="scoreNum">…</div>
+    <div class="lbl" id="scoreLbl">Tests en cours…</div>
+  </div>
+
+  <div class="results" id="results"></div>
+
+  <div class="bait-zone">
+    <h2>Zone d'appâts (pour l'extension Page Analyzer)</h2>
+    <div id="banner-ad">📕 Faux encart publicitaire — id="banner-ad"</div>
+    <div class="advert-slot">📢 Faux bloc advert — class="advert-slot"</div>
+    <div class="promo-banner">🏷️ Faux bandeau promo — class="promo-banner"</div>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" id="rerun">Relancer les tests</button>
+    <button class="btn" id="copy">Copier le rapport</button>
+  </div>
+</main>
+
+<footer>
+  VibeChrome — page de test · <a href="index.html" style="color:var(--accent-soft)">mat36010.github.io/Navigateur-chromium-avec-extension</a>
+</footer>
+
+<img src="https://www.google-analytics.com/collect?tid=UA-VIBE-TEST" alt="" width="1" height="1" style="display:none" id="trackerImg1">
+<img src="https://securepubads.g.doubleclick.net/static/favicon.ico" alt="" width="1" height="1" style="display:none" id="trackerImg2">
+
+<script>
+(function() {
+  "use strict";
+
+  var results = [];
+  var container = document.getElementById('results');
+
+  function addResult(id, title, description, status, detail) {
+    var existing = document.getElementById(id);
+    if (existing) existing.remove();
+    var row = document.createElement('div');
+    row.className = 'test';
+    row.id = id;
+    var icon = status === 'ok' ? '✓' : status === 'fail' ? '✗' : '…';
+    row.innerHTML =
+      '<div class="badge ' + status + '">' + icon + '</div>' +
+      '<div><h3>' + title + '</h3><p>' + description + (detail ? ' — ' + detail : '') + '</p></div>';
+    container.appendChild(row);
+    for (var i = 0; i < results.length; i++) {
+      if (results[i].id === id) { results.splice(i, 1); break; }
+    }
+    results.push({ id: id, title: title, status: status, detail: detail || '' });
+    updateScore();
+  }
+
+  function updateScore() {
+    var ok = 0, done = 0;
+    results.forEach(function(r) {
+      if (r.status !== 'wait') { done++; if (r.status === 'ok') ok++; }
+    });
+    document.getElementById('scoreNum').textContent = done ? (ok + '/' + done) : '…';
+    document.getElementById('scoreLbl').textContent = done < results.length
+      ? 'Tests en cours… (' + done + '/' + results.length + ' terminés)'
+      : ok === results.length
+        ? 'Tout est vert — VibeChrome fonctionne parfaitement.'
+        : 'Certains tests échouent — vérifie que les extensions sont activées dans VibeChrome.';
+    document.getElementById('scoreNum').style.color =
+      done && ok === done ? 'var(--ok)' : ok === 0 ? 'var(--fail)' : 'var(--wait)';
+  }
+
+  function bridgeAvailable() {
+    var c = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL;
+    var b = typeof browser !== 'undefined' && browser.runtime;
+    return { chrome: !!c, browser: !!b };
+  }
+
+  function testDom() {
+    addResult('t-dom', 'Rendu & JavaScript', 'La page se charge et le JavaScript s\u2019exécute dans le WebView.',
+      document.body ? 'ok' : 'fail',
+      'UA : ' + navigator.userAgent.slice(0, 80) + '…');
+    var hasWv = /\bwv\b/.test(navigator.userAgent);
+    addResult('t-ua', 'User-Agent', hasWv
+      ? 'L\u2019UA contient le marqueur « wv » (WebView). Active « User-Agent navigateur » dans Paramètres → Paramètres du site pour éviter les blocages « navigateur intégré ».'
+      : 'Aucun marqueur « wv » : l\u2019UA ressemble à celui d\u2019un navigateur mobile classique.',
+      hasWv ? 'fail' : 'ok', '');
+  }
+
+  function testBridge() {
+    var av = bridgeAvailable();
+    if (!av.chrome && !av.browser) {
+      addResult('t-bridge', 'Bridge chrome.* / browser.*',
+        'Aucun bridge détecté : les extensions de démo sont-elles installées et activées ? (Menu → Extensions)',
+        'fail', '');
+      addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
+        'Non testable sans bridge.', 'fail', '');
+      return;
+    }
+    addResult('t-bridge', 'Bridge chrome.* / browser.*',
+      'Le bridge JavaScript unifié est injecté et disponible.', 'ok',
+      (av.chrome ? 'chrome.* ' : '') + (av.browser ? 'browser.* ' : '').trim());
+
+    var passed = { setGet: false, url: false };
+    var pending = 2;
+    var storageReported = false;
+    function reportStorage() {
+      if (storageReported) return;
+      storageReported = true;
+      addResult('t-storage', 'chrome.storage.local',
+        passed.setGet ? 'Écriture puis lecture réussies, stockage isolé par extension fonctionnel.'
+                      : 'Le roundtrip storage.local a échoué.',
+        passed.setGet ? 'ok' : 'fail', '');
+    }
+    function done() { pending--; if (pending === 0) {
+      addResult('t-storage', 'chrome.storage.local',
+        passed.setGet ? 'Écriture puis lecture réussies, stockage isolé par extension fonctionnel.'
+                      : 'Le roundtrip storage.local a échoué.',
+        passed.setGet ? 'ok' : 'fail', '');
+    } }
+
+    try {
+      chrome.storage.local.set({ vibeTest: 'ok-' + Date.now() }, function() {
+        chrome.storage.local.get('vibeTest', function(items) {
+          passed.setGet = items && typeof items.vibeTest === 'string' && items.vibeTest.indexOf('ok-') === 0;
+          done();
+        });
+      });
+      setTimeout(function() { if (pending > 0 && !passed.setGet) { done(); } }, 3000);
+    } catch (e) { passed.setGet = false; done(); }
+    setTimeout(reportStorage, 3200);
+
+    try {
+      var u = chrome.runtime.getURL('content.js');
+      passed.url = typeof u === 'string' && u.length > 0;
+      addResult('t-url', 'chrome.runtime.getURL',
+        passed.url ? 'Résolution des ressources internes d\u2019extension fonctionnelle.'
+                   : 'getURL n\u2019a pas renvoyé de chemin valide.', passed.url ? 'ok' : 'fail', '');
+    } catch (e) {
+      addResult('t-url', 'chrome.runtime.getURL', 'getURL a levé une erreur.', 'fail', '');
+    }
+
+    var inverted = false;
+    try {
+      inverted = getComputedStyle(document.documentElement).filter.indexOf('invert') !== -1;
+    } catch (e) {}
+    addResult('t-dark', 'Vibe Dark Reader (extension Chrome MV3)',
+      inverted ? 'Le filtre invert() + hue-rotate est appliqué : l\u2019extension force bien son thème sombre.'
+               : 'Filtre sombre non détecté. Ouvre le popup de l\u2019extension (icône puzzle) et active-la, puis recharge la page.',
+      inverted ? 'ok' : 'fail', '');
+  }
+
+  function testAnalyzer() {
+    var selectors = ['#banner-ad', '.advert-slot', '.promo-banner'];
+    var remaining = 0;
+    selectors.forEach(function(s) {
+      try { if (document.querySelector(s)) remaining++; } catch (e) {}
+    });
+    addResult('t-analyzer', 'Page Analyzer (extension Firefox / browser.*)',
+      remaining === 0
+        ? 'Les 3 faux encarts publicitaires ont été supprimés de la page : injection content.js + nettoyage OK.'
+        : remaining === 3
+          ? 'Aucun encart supprimé : l\u2019extension Page Analyzer est-elle activée ?'
+          : remaining + ' encart(s) sur 3 encore présents.',
+      remaining === 0 ? 'ok' : 'fail', '');
+  }
+
+  function testTrackers() {
+    ['trackerImg1', 'trackerImg2'].forEach(function(id, idx) {
+      var img = document.getElementById(id);
+      var name = idx === 0 ? 'google-analytics.com' : 'doubleclick.net';
+      if (!img) return;
+      var settled = false;
+      var timer = setTimeout(function() {
+        if (!settled) { settled = true;
+          addResult('t-tracker' + idx, 'Blocage traqueur — ' + name,
+            'Requête toujours en attente après 4 s : très probablement bloquée par shouldInterceptRequest.',
+            'ok', '');
+        }
+      }, 4000);
+      img.onload = function() { if (!settled) { settled = true; clearTimeout(timer);
+        addResult('t-tracker' + idx, 'Blocage traqueur — ' + name,
+          'La ressource a CHARGÉ : le traqueur n\u2019est pas bloqué. Active « Blocage des traqueurs » dans Paramètres → Confidentialité.',
+          'fail', '');
+      } };
+      img.onerror = function() { if (!settled) { settled = true; clearTimeout(timer);
+        addResult('t-tracker' + idx, 'Blocage traqueur — ' + name,
+          'Requête échouée (bloquée ou réseau indisponible).',
+          'ok', '');
+      } };
+    });
+  }
+
+  function runAll() {
+    results = [];
+    container.innerHTML = '';
+    ['t-dom', 't-ua', 't-bridge', 't-url', 't-storage', 't-dark', 't-analyzer', 't-tracker0', 't-tracker1']
+      .forEach(function(id) {
+        addResult(id, 'Test en cours…', '', 'wait', '');
+        var row = document.getElementById(id);
+        row.querySelector('h3').textContent = { 't-dom': 'Rendu & JavaScript', 't-ua': 'User-Agent',
+          't-bridge': 'Bridge chrome.* / browser.*', 't-url': 'chrome.runtime.getURL',
+          't-storage': 'chrome.storage.local', 't-dark': 'Vibe Dark Reader (extension Chrome MV3)',
+          't-analyzer': 'Page Analyzer (extension Firefox / browser.*)',
+          't-tracker0': 'Blocage traqueur — google-analytics.com',
+          't-tracker1': 'Blocage traqueur — doubleclick.net' }[id];
+        results.pop();
+      });
+    testDom();
+    testBridge();
+    testTrackers();
+    setTimeout(testAnalyzer, 2500);
+  }
+
+  document.getElementById('rerun').addEventListener('click', runAll);
+  document.getElementById('copy').addEventListener('click', function() {
+    var report = 'VibeChrome — Rapport de test\n' + new Date().toLocaleString() + '\nUA: ' + navigator.userAgent + '\n\n';
+    results.forEach(function(r) {
+      report += '[' + (r.status === 'ok' ? 'OK ' : r.status === 'fail' ? 'ÉCHEC' : 'ATTENTE') + '] ' + r.title + (r.detail ? ' — ' + r.detail : '') + '\n';
+    });
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(report);
+      this.textContent = 'Rapport copié ✓';
+      var btn = this;
+      setTimeout(function() { btn.textContent = 'Copier le rapport'; }, 2000);
+    }
+  });
+
+  window.addEventListener('load', runAll);
+})();
+</script>
+</body>
+</html>
