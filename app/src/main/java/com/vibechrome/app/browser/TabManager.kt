@@ -290,18 +290,36 @@ class TabManager(
         if (!url.startsWith("http")) return
         val active = engine.activeExtensions()
         active.forEach { ext ->
-            val defs = ext.contentScripts.filter { it.runAt == runAt && UrlPatternMatcher.matchesAny(url, it.matches) }
+            val defs = ext.contentScripts.filter {
+                it.runAt == runAt &&
+                    UrlPatternMatcher.matchesAny(url, it.matches) &&
+                    !UrlPatternMatcher.matchesAny(url, it.excludeMatches)
+            }
             if (defs.isEmpty()) return@forEach
             view.evaluateJavascript(ChromeBridgeJs.build(ext.id), null)
             defs.forEach { def ->
                 def.js.forEach { file ->
-                    engine.readExtensionFile(ext.id, file)?.let { code ->
-                        view.evaluateJavascript(wrapUserCode(ext.id, code), null)
+                    val code = engine.readExtensionFile(ext.id, file)
+                    if (code == null) {
+                        DiagnosticsLog.log("INJECTION", "${ext.name} : fichier JS illisible '$file'")
+                    } else {
+                        try {
+                            view.evaluateJavascript(wrapUserCode(ext.id, code), null)
+                        } catch (e: Exception) {
+                            DiagnosticsLog.log("INJECTION", "${ext.name} : échec JS '$file' - ${e.message}")
+                        }
                     }
                 }
                 def.css.forEach { file ->
-                    engine.readExtensionFile(ext.id, file)?.let { css ->
-                        view.evaluateJavascript(injectCss(css), null)
+                    val css = engine.readExtensionFile(ext.id, file)
+                    if (css == null) {
+                        DiagnosticsLog.log("INJECTION", "${ext.name} : fichier CSS illisible '$file'")
+                    } else {
+                        try {
+                            view.evaluateJavascript(injectCss(css), null)
+                        } catch (e: Exception) {
+                            DiagnosticsLog.log("INJECTION", "${ext.name} : échec CSS '$file' - ${e.message}")
+                        }
                     }
                 }
             }

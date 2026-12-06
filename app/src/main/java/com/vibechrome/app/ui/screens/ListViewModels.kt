@@ -67,6 +67,16 @@ class ExtensionsViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    fun installFolder(uri: android.net.Uri, onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val result = app.extensionEngine.installFromDirectoryUri(uri)
+            onResult(
+                result.isSuccess,
+                result.exceptionOrNull()?.message ?: result.getOrNull()?.name ?: ""
+            )
+        }
+    }
+
     fun setEnabled(id: String, enabled: Boolean) = app.extensionEngine.setEnabled(id, enabled)
 
     fun delete(id: String) = app.extensionEngine.delete(id)

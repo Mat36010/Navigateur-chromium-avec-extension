@@ -2,6 +2,7 @@ package com.vibechrome.app.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,8 +17,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -39,6 +42,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -78,12 +83,38 @@ fun ExtensionsScreen(
         }
     }
 
+    val folderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            vm.installFolder(uri) { success, message ->
+                scope.launch {
+                    snackbar.showSnackbar(
+                        if (success) "Extension « $message » installée"
+                        else "Échec de l'import : $message"
+                    )
+                }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Extensions") },
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Fermer") }
+                },
+                actions = {
+                    IconButton(onClick = { folderLauncher.launch(null) }) {
+                        Icon(Icons.Filled.CreateNewFolder, contentDescription = "Importer un dossier")
+                    }
                 }
             )
         },
@@ -142,6 +173,8 @@ private fun ExtensionRow(
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
+            ExtensionIcon(ext = ext)
+            Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(ext.name, style = MaterialTheme.typography.titleMedium)
@@ -164,9 +197,9 @@ private fun ExtensionRow(
                         maxLines = 2
                     )
                 }
-                if (ext.permissions.isNotEmpty()) {
+                if (ext.permissions.isNotEmpty() || ext.hostPermissions.isNotEmpty()) {
                     Text(
-                        "Permissions : ${ext.permissions.joinToString(", ")}",
+                        "Permissions : ${(ext.permissions + ext.hostPermissions).joinToString(", ")}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -188,5 +221,32 @@ private fun ExtensionRow(
                 Text("Supprimer")
             }
         }
+    }
+}
+
+@Composable
+private fun ExtensionIcon(ext: InstalledExtension) {
+    val bitmap = remember(ext.id, ext.iconPath) {
+        ext.iconPath?.let { path ->
+            runCatching {
+                val file = java.io.File(ext.dir, path.removePrefix("/"))
+                if (file.isFile) android.graphics.BitmapFactory.decodeFile(file.absolutePath) else null
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = ext.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(40.dp).width(40.dp)
+        )
+    } else {
+        Icon(
+            Icons.Outlined.Extension,
+            contentDescription = ext.name,
+            modifier = Modifier.height(40.dp).width(40.dp),
+            tint = MaterialTheme.colorScheme.primary
+        )
     }
 }

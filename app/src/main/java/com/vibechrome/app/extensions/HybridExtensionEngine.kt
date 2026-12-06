@@ -116,6 +116,60 @@ class HybridExtensionEngine(private val context: Context) {
         }
     }
 
+    suspend fun installFromDirectoryUri(treeUri: Uri): Result<InstalledExtension> = withContext(Dispatchers.IO) {
+        runCatching {
+            val rootDocId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
+            val rootDocUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
+            val tempDir = File(context.cacheDir, "extract_${System.currentTimeMillis()}")
+            tempDir.mkdirs()
+            copyDocumentTree(rootDocUri, tempDir)
+
+            val manifestFile = findManifest(tempDir)
+                ?: error("manifest.json introuvable dans le dossier")
+            val manifestText = manifestFile.readText()
+            val manifestRoot = manifestFile.parentFile ?: tempDir
+
+            val installed = parseManifest(manifestRoot, manifestText)
+            val target = File(extensionsRoot, installed.id)
+            if (target.exists()) target.deleteRecursively()
+            target.parentFile?.mkdirs()
+            manifestRoot.copyRecursively(target, overwrite = true)
+            tempDir.deleteRecursively()
+            reload()
+            get(installed.id) ?: installed
+        }
+    }
+
+    private fun copyDocumentTree(parentUri: Uri, targetDir: File) {
+        val resolver = context.contentResolver
+        val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
+            parentUri,
+            android.provider.DocumentsContract.getDocumentId(parentUri)
+        )
+        val cursor = resolver.query(childrenUri, null, null, null, null) ?: return
+        cursor.use { c ->
+            while (c.moveToNext()) {
+                val docId = c.getString(c.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID))
+                val name = c.getString(c.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_DISPLAY_NAME))
+                val mime = c.getString(c.getColumnIndexOrThrow(android.provider.DocumentsContract.Document.COLUMN_MIME_TYPE))
+                val childUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(parentUri, docId)
+                val safeName = name.replace(Regex("[/\\\\\"<>|:*?\u0000-\u001f]"), "_").ifBlank { "file" }
+                if (mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) {
+                    val sub = File(targetDir, safeName)
+                    sub.mkdirs()
+                    copyDocumentTree(childUri, sub)
+                } else {
+                    val outFile = File(targetDir, safeName)
+                    runCatching {
+                        resolver.openInputStream(childUri)?.use { input ->
+                            outFile.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun installBundledExtensions() = withContext(Dispatchers.IO) {
         runCatching {
             val assetRoot = "extensions"
@@ -218,6 +272,7 @@ class HybridExtensionEngine(private val context: Context) {
                 val cs = arr.optJSONObject(i) ?: continue
                 contentScripts += ContentScriptDef(
                     matches = cs.optJSONArray("matches")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                    excludeMatches = cs.optJSONArray("exclude_matches")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                     js = cs.optJSONArray("js")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                     css = cs.optJSONArray("css")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                     runAt = cs.optString("run_at", "document_idle")
@@ -228,6 +283,12 @@ class HybridExtensionEngine(private val context: Context) {
         val permissions = json.optJSONArray("permissions")?.let { a ->
             (0 until a.length()).map { a.optString(it) }
         } ?: emptyList()
+
+        val hostPermissions = json.optJSONArray("host_permissions")?.let { a ->
+            (0 until a.length()).map { a.optString(it) }
+        } ?: emptyList()
+
+        val iconPath = resolveIconPath(dir, json.optJSONObject("icons"))
 
         return InstalledExtension(
             id = id,
@@ -242,8 +303,21 @@ class HybridExtensionEngine(private val context: Context) {
             optionsPath = optionsPath,
             contentScripts = contentScripts,
             permissions = permissions,
+            hostPermissions = hostPermissions,
+            iconPath = iconPath,
             manifestJson = manifestText
         )
+    }
+
+    private fun resolveIconPath(dir: File, icons: JSONObject?): String? {
+        icons ?: return null
+        val candidates = icons.keys().asSequence()
+            .mapNotNull { key -> key.toIntOrNull()?.let { it to icons.optString(key) } }
+            .filter { it.second.isNotBlank() }
+            .sortedByDescending { it.first }
+            .map { it.second.removePrefix("/") }
+            .toList()
+        return candidates.firstOrNull { File(dir, it).isFile } ?: candidates.firstOrNull()
     }
 
     private fun detectFormat(json: JSONObject): ExtensionFormat {
