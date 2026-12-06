@@ -32,6 +32,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setCleanUserAgent(enabled: Boolean) = viewModelScope.launch { repository.setCleanUserAgent(enabled) }
     fun setHomeButtonEnabled(enabled: Boolean) = viewModelScope.launch { repository.setHomeButtonEnabled(enabled) }
     fun setHomepageUrl(url: String) = viewModelScope.launch { repository.setHomepageUrl(url) }
+    fun setHomeStyle(style: String) = viewModelScope.launch { repository.setHomeStyle(style) }
     fun setLanguage(code: String) = viewModelScope.launch { repository.setLanguage(code) }
     fun setJavascript(enabled: Boolean) = viewModelScope.launch { repository.setJavascript(enabled) }
     fun setCookies(enabled: Boolean) = viewModelScope.launch { repository.setCookies(enabled) }

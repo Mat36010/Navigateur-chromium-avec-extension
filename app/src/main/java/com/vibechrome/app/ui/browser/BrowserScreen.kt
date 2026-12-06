@@ -139,7 +139,14 @@ fun BrowserScreen(
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 if (currentTab != null && currentTab.url == com.vibechrome.app.browser.TabManager.START_PAGE_URL) {
-                    HomePage(browserVm = browserVm)
+                    if (settings.homeStyle == "discover") {
+                        DiscoverHomePage(
+                            browserVm = browserVm,
+                            onOpenScreen = { mainVm.open(it) }
+                        )
+                    } else {
+                        HomePage(browserVm = browserVm)
+                    }
                 } else if (currentTab != null) {
                     var refreshing by remember(currentTab.id) { mutableStateOf(false) }
                     LaunchedEffect(currentTab.progress) {

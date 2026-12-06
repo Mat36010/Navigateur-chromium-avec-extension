@@ -800,6 +800,23 @@ private fun HomepageSection(
 ) {
     var url by remember(settings.homepageUrl) { mutableStateOf(settings.homepageUrl) }
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+        Text(
+            "Style de la page d'accueil",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+        )
+        SettingsCard {
+            RadioRow("Classique (Chrome)", settings.homeStyle != "discover") {
+                settingsVm.setHomeStyle("chrome")
+            }
+            RadioRow("Discover (Google)", settings.homeStyle == "discover") {
+                settingsVm.setHomeStyle("discover")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        SectionNote("Le style Discover affiche un logo Google, une recherche plein écran, des raccourcis et des actualités à la une (flux Google Actualités).")
+        Spacer(Modifier.height(16.dp))
         SettingsCard {
             SettingsSwitch("Afficher le bouton d'accueil", settings.homeButtonEnabled) {
                 settingsVm.setHomeButtonEnabled(it)

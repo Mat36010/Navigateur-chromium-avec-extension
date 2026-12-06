@@ -80,6 +80,7 @@ data class BrowserSettings(
     val cleanUserAgent: Boolean = false,
     val homeButtonEnabled: Boolean = true,
     val homepageUrl: String = "",
+    val homeStyle: String = "chrome",
     val language: String = "system",
     val javascriptEnabled: Boolean = true,
     val cookiesEnabled: Boolean = true,
@@ -129,6 +130,7 @@ class SettingsRepository(private val context: Context) {
         val cleanUserAgent = booleanPreferencesKey("clean_user_agent")
         val homeButtonEnabled = booleanPreferencesKey("home_button_enabled")
         val homepageUrl = stringPreferencesKey("homepage_url")
+        val homeStyle = stringPreferencesKey("home_style")
         val language = stringPreferencesKey("language")
         val javascript = booleanPreferencesKey("javascript_enabled")
         val cookies = booleanPreferencesKey("cookies_enabled")
@@ -173,6 +175,7 @@ class SettingsRepository(private val context: Context) {
             cleanUserAgent = p[Keys.cleanUserAgent] ?: false,
             homeButtonEnabled = p[Keys.homeButtonEnabled] ?: true,
             homepageUrl = p[Keys.homepageUrl] ?: "",
+            homeStyle = p[Keys.homeStyle] ?: "chrome",
             language = p[Keys.language] ?: "system",
             javascriptEnabled = p[Keys.javascript] ?: true,
             cookiesEnabled = p[Keys.cookies] ?: true,
@@ -232,6 +235,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setCleanUserAgent(enabled: Boolean) = context.dataStore.edit { it[Keys.cleanUserAgent] = enabled }
     suspend fun setHomeButtonEnabled(enabled: Boolean) = context.dataStore.edit { it[Keys.homeButtonEnabled] = enabled }
     suspend fun setHomepageUrl(url: String) = context.dataStore.edit { it[Keys.homepageUrl] = url.trim() }
+    suspend fun setHomeStyle(style: String) = context.dataStore.edit { it[Keys.homeStyle] = style }
     suspend fun setLanguage(code: String) = context.dataStore.edit { it[Keys.language] = code }
     suspend fun setJavascript(enabled: Boolean) = context.dataStore.edit { it[Keys.javascript] = enabled }
     suspend fun setCookies(enabled: Boolean) = context.dataStore.edit { it[Keys.cookies] = enabled }

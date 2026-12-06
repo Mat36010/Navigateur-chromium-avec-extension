@@ -40,9 +40,9 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import com.vibechrome.app.data.db.HistoryEntity
 
-private data class ShortcutTile(val label: String, val url: String)
+internal data class ShortcutTile(val label: String, val url: String)
 
-private val defaultTiles = listOf(
+internal val defaultTiles = listOf(
     ShortcutTile("Google", "https://www.google.com"),
     ShortcutTile("YouTube", "https://www.youtube.com"),
     ShortcutTile("Wikipédia", "https://fr.wikipedia.org"),
