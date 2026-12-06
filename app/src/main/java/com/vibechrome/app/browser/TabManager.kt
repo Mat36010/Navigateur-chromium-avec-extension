@@ -210,6 +210,7 @@ class TabManager(
                 tab.canGoForward = view.canGoForward()
                 injectForPage(view, url, runAt = "document_end")
                 mainHandler.postDelayed({
+                    injectForPage(view, url, runAt = "document_end")
                     injectForPage(view, url, runAt = "document_idle")
                 }, 250)
                 if (!tab.isPrivate && url.startsWith("http")) {
