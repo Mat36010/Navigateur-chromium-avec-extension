@@ -148,7 +148,7 @@
 <main>
   <div class="hero">
     <div class="container">
-      <span class="badge">🚧 En développement — Étape 1 validée</span>
+      <span class="badge">🚧 En développement — Étape 3 validée (moteur d’extensions opérationnel)</span>
       <h1>Un navigateur Android.<br><span class="grad">Vos extensions web, enfin.</span></h1>
       <p class="sub">
         VibeBrowser est un navigateur 100&nbsp;% natif (Kotlin + Jetpack Compose) construit sur
@@ -204,10 +204,9 @@
       <p class="section-sub">Le développement avance étape par étape.</p>
       <div class="roadmap">
         <div class="step"><div class="dot done">✓</div><div><h4>Étape 1 — Squelette compilable</h4><p>Gradle KTS, Material 3, MainActivity, barre d'adresse + WebView (DuckDuckGo par défaut).</p></div></div>
-        <div class="step"><div class="dot done">✓</div><div><h4>VibeChrome — Interface Chrome & paramètres</h4><p>Omnibox style Chrome, multi-onglets, navigation privée, paramètres complets, moteurs de recherche personnalisables, téléchargements.</p></div></div>
-        <div class="step"><div class="dot done">✓</div><div><h4>Moteur d'extensions hybride</h4><p>Import .zip (Chrome MV3) et .xpi (Firefox), bridge chrome.* / browser.*, popups, 2 extensions pré-packagées.</p></div></div>
-        <div class="step"><div class="dot todo">3</div><div><h4>Étape 3 — Moteur d'extensions</h4><p>Import .zip, parsing manifest.json v3, écran de gestion, injection content_scripts.</p></div></div>
-        <div class="step"><div class="dot todo">4</div><div><h4>Étape 4 — Bridge chrome.* & popups</h4><p>Polyfill chrome.storage / runtime / tabs, popups dans ModalBottomSheet, extension de démonstration pré-packagée.</p></div></div>
+        <div class="step"><div class="dot done">✓</div><div><h4>Étape 2 — Interface Chrome & paramètres</h4><p>Omnibox style Chrome, multi-onglets, navigation privée, paramètres hiérarchisés, moteurs de recherche personnalisables, téléchargements.</p></div></div>
+        <div class="step"><div class="dot done">✓</div><div><h4>Étape 3 — Moteur d'extensions hybride (validée)</h4><p>Import .zip (Chrome MV3) et .xpi (Firefox), parsing manifest.json v3, écran de gestion, injection content_scripts, blocage de traqueurs vérifié par le testeur.</p></div></div>
+        <div class="step"><div class="dot todo">4</div><div><h4>Étape 4 — Fiabilisation des content scripts</h4><p>Bridge chrome.* / browser.* et popups déjà opérationnels ; reste à fiabiliser l’exécution des content scripts sur tous les sites (Vibe Dark Reader, Page Analyzer).</p></div></div>
       </div>
     </div>
   </section>
