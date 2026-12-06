@@ -188,11 +188,19 @@
   function tryStorageRoundtrip() {
     try {
       chrome.storage.local.set({ vibeTest: 'ok-' + Date.now() }, function() {
-        chrome.storage.local.get('vibeTest', function(items) {
-          reportStorage(items && typeof items.vibeTest === 'string' && items.vibeTest.indexOf('ok-') === 0);
-        });
+        try {
+          chrome.storage.local.get('vibeTest', function(items) {
+            var got = items && items.vibeTest;
+            reportStorage(
+              typeof got === 'string' && got.indexOf('ok-') === 0,
+              typeof got === 'string'
+                ? ('Valeur inattendue renvoy\u00e9e : ' + got)
+                : ('R\u00e9ponse inattendue du storage : ' + JSON.stringify(items))
+            );
+          });
+        } catch (e2) { reportStorage(false, 'Exception storage.get : ' + (e2 && e2.message)); }
       });
-    } catch (e) { reportStorage(false); }
+    } catch (e) { reportStorage(false, 'Exception storage.set : ' + (e && e.message)); }
   }
 
   function testBridge() {
