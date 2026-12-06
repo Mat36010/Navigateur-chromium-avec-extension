@@ -6,10 +6,9 @@ object ChromeBridgeJs {
 
     private val JS = """
 (function() {
-    if (window.__vibeExtensionApiLoaded) return;
-    window.__vibeExtensionApiLoaded = true;
-
     var EXT_ID = '__EXT_ID__';
+    window.__vibeBridges = window.__vibeBridges || {};
+    if (window.__vibeBridges[EXT_ID]) return;
     var CONTEXT_ID = 'ctx_' + Math.random().toString(36).slice(2);
     var bridge = window.VibeChromeBridge;
 
@@ -185,7 +184,7 @@ object ChromeBridgeJs {
     }
     setInterval(pollMessages, 400);
 
-    window.chrome = {
+    var chromeApi = {
         storage: { local: makeStorage('chrome'), sync: makeStorage('chrome') },
         runtime: makeRuntime('chrome'),
         tabs: makeTabs('chrome'),
@@ -197,7 +196,7 @@ object ChromeBridgeJs {
         i18n: { getMessage: function(key) { return key; } }
     };
 
-    window.browser = {
+    var browserApi = {
         storage: { local: makeStorage('browser'), sync: makeStorage('browser') },
         runtime: (function() {
             var r = makeRuntime('browser');
@@ -212,6 +211,13 @@ object ChromeBridgeJs {
         pageAction: makeAction(),
         i18n: { getMessage: function(key) { return key; } }
     };
+
+    window.__vibeBridges[EXT_ID] = { chrome: chromeApi, browser: browserApi };
+    if (!window.__vibeExtensionApiLoaded) {
+        window.__vibeExtensionApiLoaded = true;
+        window.chrome = chromeApi;
+        window.browser = browserApi;
+    }
 
     window.__vibeDispatchMessage = function(extId, msgJson) {
         if (extId !== EXT_ID) return;

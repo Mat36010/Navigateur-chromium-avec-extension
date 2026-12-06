@@ -334,13 +334,13 @@ class TabManager(
         if (!url.startsWith("http")) return
         val active = engine.activeExtensions()
         active.forEach { ext ->
-            val defs = ext.contentScripts.filter {
-                it.runAt == runAt &&
-                    UrlPatternMatcher.matchesAny(url, it.matches) &&
+            val matching = ext.contentScripts.filter {
+                UrlPatternMatcher.matchesAny(url, it.matches) &&
                     !UrlPatternMatcher.matchesAny(url, it.excludeMatches)
             }
-            if (defs.isEmpty()) return@forEach
+            if (matching.isEmpty()) return@forEach
             view.evaluateJavascript(ChromeBridgeJs.build(ext.id), null)
+            val defs = matching.filter { it.runAt == runAt }
             defs.forEach { def ->
                 def.js.forEach { file ->
                     val code = engine.readExtensionFile(ext.id, file)
@@ -373,7 +373,12 @@ class TabManager(
     }
 
     private fun wrapUserCode(extId: String, code: String): String =
-        "(function(){ try { window.__vibeExtId = '$extId';\n$code\n} catch(e) { console.error('Extension error', e); } })();"
+        "(function(){ try {" +
+            "window.__vibeExtId = '$extId';" +
+            "var __vibeApis = (window.__vibeBridges || {})['$extId'];" +
+            "if (__vibeApis) { var chrome = __vibeApis.chrome; var browser = __vibeApis.browser; }" +
+            "\n$code\n" +
+        "} catch(e) { console.error('Extension error', e); } })();"
 
     private fun injectCss(css: String): String =
         "(function(){ var s=document.createElement('style'); s.textContent=${JSONObject.quote(css)}; document.head.appendChild(s); })();"
