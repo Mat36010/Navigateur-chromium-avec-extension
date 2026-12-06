@@ -58,11 +58,7 @@ class VibeChromeApp : Application() {
             settingsRepository.settings.collectLatest { latestSettings = it }
         }
         appScope.launch {
-            val prefs = getSharedPreferences("app_flags", MODE_PRIVATE)
-            if (!prefs.getBoolean("extensions_installed", false)) {
-                extensionEngine.installBundledExtensions()
-                prefs.edit().putBoolean("extensions_installed", true).apply()
-            }
+            extensionEngine.installBundledExtensions()
         }
     }
 }

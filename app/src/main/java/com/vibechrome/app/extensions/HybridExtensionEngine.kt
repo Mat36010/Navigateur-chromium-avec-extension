@@ -220,8 +220,35 @@ class HybridExtensionEngine(private val context: Context) {
             val assetRoot = "extensions"
             context.assets.list(assetRoot)?.forEach { folder ->
                 val target = File(extensionsRoot, folder)
-                if (!File(target, "manifest.json").isFile) {
+                val manifestFile = File(target, "manifest.json")
+                if (!manifestFile.isFile) {
+                    target.deleteRecursively()
                     copyAssetDir("$assetRoot/$folder", target)
+                    return@forEach
+                }
+                val declared = runCatching {
+                    val json = JSONObject(manifestFile.readText())
+                    val files = mutableListOf<String>()
+                    json.optJSONArray("content_scripts")?.let { arr ->
+                        for (i in 0 until arr.length()) {
+                            val cs = arr.optJSONObject(i) ?: continue
+                            listOf("js", "css").forEach { key ->
+                                cs.optJSONArray(key)?.let { a ->
+                                    for (j in 0 until a.length()) files.add(a.optString(j))
+                                }
+                            }
+                        }
+                    }
+                    files
+                }.getOrDefault(emptyList<String>())
+                if (declared.any { !File(target, it.removePrefix("/")).isFile }) {
+                    target.deleteRecursively()
+                    copyAssetDir("$assetRoot/$folder", target)
+                    DiagnosticLogger.log(
+                        DiagnosticCategory.EXTENSIONS,
+                        DiagnosticLevel.INFO,
+                        "Extension pré-packagée réparée : $folder"
+                    )
                 }
             }
             reload()

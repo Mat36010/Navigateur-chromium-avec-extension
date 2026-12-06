@@ -19,25 +19,33 @@ object ChromeBridgeJs {
     var onMessageListeners = [];
 
     function makeStorage(style) {
+        function safe(fn, fallback) {
+            try { return fn(); } catch (e) {
+                try { console.warn('VibeChrome storage[' + EXT_ID + ']', e); } catch (_) {}
+                return fallback;
+            }
+        }
         return {
             get: function(keys, cb) {
-                var raw = bridge.storageGet(EXT_ID, keys === undefined ? 'null' : JSON.stringify(keys));
-                var obj = parse(raw, {});
+                var obj = safe(function() {
+                    var raw = bridge.storageGet(EXT_ID, keys === undefined ? 'null' : JSON.stringify(keys));
+                    return parse(raw, {});
+                }, {});
                 if (style === 'browser') return Promise.resolve(obj);
                 if (typeof cb === 'function') cb(obj);
             },
             set: function(items, cb) {
-                bridge.storageSet(EXT_ID, JSON.stringify(items || {}));
+                safe(function() { bridge.storageSet(EXT_ID, JSON.stringify(items || {})); }, null);
                 if (style === 'browser') return Promise.resolve();
                 if (typeof cb === 'function') cb();
             },
             remove: function(keys, cb) {
-                bridge.storageRemove(EXT_ID, JSON.stringify(keys || []));
+                safe(function() { bridge.storageRemove(EXT_ID, JSON.stringify(keys || [])); }, null);
                 if (style === 'browser') return Promise.resolve();
                 if (typeof cb === 'function') cb();
             },
             clear: function(cb) {
-                bridge.storageClear(EXT_ID);
+                safe(function() { bridge.storageClear(EXT_ID); }, null);
                 if (style === 'browser') return Promise.resolve();
                 if (typeof cb === 'function') cb();
             }
