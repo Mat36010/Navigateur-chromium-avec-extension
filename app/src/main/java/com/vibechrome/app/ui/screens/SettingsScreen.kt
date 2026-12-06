@@ -236,9 +236,9 @@ fun SettingsScreen(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
                 Slider(
-                    value = settings.textZoomPercent.toFloat(),
+                    value = settings.textZoomPercent.toFloat().coerceIn(75f, 150f),
                     onValueChange = { settingsVm.setTextZoom(it.toInt()) },
-                    valueRange = 50f..200f,
+                    valueRange = 75f..150f,
                     steps = 14,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )

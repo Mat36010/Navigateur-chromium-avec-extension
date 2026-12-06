@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -25,13 +26,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vibechrome.app.browser.TabState
 import com.vibechrome.app.ui.Screen
@@ -193,6 +201,7 @@ fun ChromeOmnibox(
     val bookmarked = browserVm.isCurrentTabBookmarked()
     val focusManager = LocalFocusManager.current
     val omniboxFocusRequester = remember { FocusRequester() }
+    var pageInfoOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(browserVm.omniboxFocusTick) {
         if (browserVm.omniboxFocusTick > 0) {
@@ -210,6 +219,14 @@ fun ChromeOmnibox(
         Box {
             IconButton(onClick = { onPuzzleToggle(!puzzleMenuOpen) }) {
                 Icon(Icons.Outlined.Extension, contentDescription = "Extensions")
+                if (extensions.value.any { it.enabled }) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(8.dp)
+                            .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
+                    )
+                }
             }
             DropdownMenu(expanded = puzzleMenuOpen, onDismissRequest = { onPuzzleToggle(false) }) {
                 val list = extensions.value
@@ -244,20 +261,33 @@ fun ChromeOmnibox(
         val omniboxInteraction = remember { MutableInteractionSource() }
         val omniboxEditing by omniboxInteraction.collectIsFocusedAsState()
 
+        val isLoading = currentTab != null && currentTab.progress < 100
+
         OutlinedTextField(
             value = if (omniboxEditing) browserVm.omniboxText else shortenUrl(browserVm.omniboxText),
             onValueChange = { browserVm.onOmniboxChange(it) },
             modifier = Modifier.weight(1f).focusRequester(omniboxFocusRequester),
             interactionSource = omniboxInteraction,
             singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            placeholder = { Text("Rechercher ou saisir une URL") },
+            shape = RoundedCornerShape(50),
+            placeholder = { Text("Rechercher ou saisir une URL", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
             leadingIcon = {
                 Icon(
                     imageVector = if ((browserVm.omniboxText).startsWith("https://")) Icons.Filled.Lock else Icons.Filled.Search,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
+            },
+            trailingIcon = {
+                IconButton(onClick = {
+                    if (isLoading) browserVm.stopLoading() else browserVm.reload()
+                }) {
+                    Icon(
+                        imageVector = if (isLoading) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                        contentDescription = if (isLoading) "Arrêter le chargement" else "Actualiser",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(
@@ -267,16 +297,6 @@ fun ChromeOmnibox(
                 }
             )
         )
-
-        val isLoading = currentTab != null && currentTab.progress < 100
-        IconButton(onClick = {
-            if (isLoading) browserVm.stopLoading() else browserVm.reload()
-        }) {
-            Icon(
-                imageVector = if (isLoading) Icons.Filled.Close else Icons.Filled.Refresh,
-                contentDescription = if (isLoading) "Arrêter le chargement" else "Actualiser"
-            )
-        }
 
         if (browserSettings.homeButtonEnabled) {
             IconButton(onClick = { browserVm.goHome() }) {
@@ -295,9 +315,34 @@ fun ChromeOmnibox(
                 onDismiss = { onMenuToggle(false) },
                 browserVm = browserVm,
                 onOpenScreen = onOpenScreen,
-                bookmarked = bookmarked
+                bookmarked = bookmarked,
+                onPageInfo = { pageInfoOpen = true }
             )
         }
+    }
+
+    if (pageInfoOpen) {
+        val tab = currentTab
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pageInfoOpen = false },
+            title = { Text("Infos de la page") },
+            text = {
+                Column {
+                    Text(
+                        if (tab?.url?.startsWith("https://") == true) "🔒 Connexion sécurisée (HTTPS)"
+                        else "⚠️ Connexion non sécurisée",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text("Titre : ${tab?.title ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(4.dp))
+                    Text("URL : ${tab?.url ?: "—"}", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pageInfoOpen = false }) { Text("Fermer") }
+            }
+        )
     }
 }
 
@@ -320,13 +365,18 @@ private fun TabCounterButton(count: Int, onClick: () -> Unit) {
             .padding(horizontal = 6.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = count.coerceAtMost(99).toString(),
-            style = MaterialTheme.typography.labelLarge,
+        Box(
             modifier = Modifier
-                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-        )
+                .size(24.dp)
+                .border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (count > 99) "99+" else count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 10.sp
+            )
+        }
     }
 }
 
@@ -336,10 +386,16 @@ private fun BrowserMenu(
     onDismiss: () -> Unit,
     browserVm: BrowserViewModel,
     onOpenScreen: (Screen) -> Unit,
-    bookmarked: Boolean
+    bookmarked: Boolean,
+    onPageInfo: () -> Unit
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text("Nouvel onglet") }, onClick = { browserVm.newTab(false); onDismiss() })
+        DropdownMenuItem(text = { Text("Précédent") }, leadingIcon = { Icon(Icons.Filled.ArrowBack, contentDescription = null) }, onClick = { browserVm.goBack(); onDismiss() })
+        DropdownMenuItem(text = { Text("Suivant") }, leadingIcon = { Icon(Icons.Filled.ArrowForward, contentDescription = null) }, onClick = { browserVm.goForward(); onDismiss() })
+        DropdownMenuItem(text = { Text("Actualiser") }, leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) }, onClick = { browserVm.reload(); onDismiss() })
+        DropdownMenuItem(text = { Text("Infos de la page") }, leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) }, onClick = { onDismiss(); onPageInfo() })
+        androidx.compose.material3.HorizontalDivider()
+        DropdownMenuItem(text = { Text("Nouvel onglet") }, leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }, onClick = { browserVm.newTab(false); onDismiss() })
         DropdownMenuItem(text = { Text("Nouvel onglet de navigation privée") }, onClick = { browserVm.newTab(true); onDismiss() })
         DropdownMenuItem(text = { Text("Favoris") }, onClick = { onOpenScreen(Screen.BOOKMARKS); onDismiss() })
         DropdownMenuItem(text = { Text("Historique") }, onClick = { onOpenScreen(Screen.HISTORY); onDismiss() })

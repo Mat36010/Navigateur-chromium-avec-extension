@@ -167,10 +167,16 @@ private fun ExtensionRow(
     onDelete: () -> Unit,
     onOptions: () -> Unit
 ) {
+    androidx.compose.material3.ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(14.dp)
+    ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             ExtensionIcon(ext = ext)
@@ -221,6 +227,7 @@ private fun ExtensionRow(
                 Text("Supprimer")
             }
         }
+    }
     }
 }
 
