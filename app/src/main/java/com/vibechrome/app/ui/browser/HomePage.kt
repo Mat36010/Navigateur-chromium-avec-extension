@@ -1,5 +1,6 @@
 package com.vibechrome.app.ui.browser
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,9 +14,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,19 +40,22 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.vibechrome.app.data.db.BookmarkEntity
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.vibechrome.app.data.db.HistoryEntity
 
-private data class QuickLink(val label: String, val url: String)
+private data class ShortcutTile(val label: String, val url: String)
 
-private val quickLinks = listOf(
-    QuickLink("Google", "https://www.google.com"),
-    QuickLink("YouTube", "https://www.youtube.com"),
-    QuickLink("Wikipédia", "https://fr.wikipedia.org"),
-    QuickLink("GitHub", "https://github.com"),
-    QuickLink("DuckDuckGo", "https://duckduckgo.com"),
-    QuickLink("Le Monde", "https://www.lemonde.fr"),
-    QuickLink("Reddit", "https://www.reddit.com"),
-    QuickLink("Framasoft", "https://framasoft.org")
+private val defaultTiles = listOf(
+    ShortcutTile("Google", "https://www.google.com"),
+    ShortcutTile("YouTube", "https://www.youtube.com"),
+    ShortcutTile("Wikipédia", "https://fr.wikipedia.org"),
+    ShortcutTile("GitHub", "https://github.com"),
+    ShortcutTile("DuckDuckGo", "https://duckduckgo.com"),
+    ShortcutTile("Le Monde", "https://www.lemonde.fr"),
+    ShortcutTile("Reddit", "https://www.reddit.com"),
+    ShortcutTile("Framasoft", "https://framasoft.org")
 )
 
 @Composable
@@ -64,129 +65,151 @@ fun HomePage(
 ) {
     val focusManager = LocalFocusManager.current
     val settings by browserVm.settings.collectAsState()
-    val bookmarks by browserVm.bookmarks.collectAsState()
+    val history by browserVm.history.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
+
+    val tiles = remember(history) {
+        val fromHistory = history
+            .filter { it.url.startsWith("http") }
+            .groupingBy { entry ->
+                runCatching { Uri.parse(entry.url).host ?: entry.url }.getOrDefault(entry.url)
+            }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(8)
+            .map { (host, _) -> ShortcutTile(host.removePrefix("www."), "https://$host") }
+        val merged = LinkedHashMap<String, ShortcutTile>()
+        fromHistory.forEach { merged.putIfAbsent(it.url, it) }
+        defaultTiles.forEach { merged.putIfAbsent(it.url, it) }
+        merged.values.take(8)
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant)
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(32.dp))
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("V", color = Color.White, style = MaterialTheme.typography.headlineMedium)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("VibeChrome", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(64.dp))
 
-        Spacer(Modifier.height(20.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            label = { Text("Rechercher avec ${settings.searchEngine().name}") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            singleLine = true,
-            shape = RoundedCornerShape(28.dp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(
-                onSearch = {
-                    if (query.isNotBlank()) {
-                        focusManager.clearFocus()
-                        browserVm.openUrl(settings.searchEngine().searchUrl(query))
-                        query = ""
-                    }
-                }
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
+        EngineWordmark(engineName = settings.searchEngine().name)
 
         Spacer(Modifier.height(24.dp))
-        Text(
-            "Accès rapide",
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 2.dp,
+            shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(quickLinks) { link ->
-                QuickLinkTile(label = link.label, url = link.url, onOpen = { browserVm.openUrl(it) })
+            androidx.compose.material3.OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Rechercher ou saisir une URL") },
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = {
+                        if (query.isNotBlank()) {
+                            focusManager.clearFocus()
+                            browserVm.openUrl(browserVm.tabManager.resolveInput(query))
+                            query = ""
+                        }
+                    }
+                ),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        Spacer(Modifier.height(32.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Raccourcis", style = MaterialTheme.typography.titleSmall)
+        }
+        Spacer(Modifier.height(12.dp))
+
+        tiles.chunked(4).forEach { rowTiles ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.padding(bottom = 16.dp)
+            ) {
+                rowTiles.forEach { tile ->
+                    ShortcutIconTile(tile = tile, onOpen = { browserVm.openUrl(it) })
+                }
             }
         }
 
-        if (bookmarks.isNotEmpty()) {
-            Spacer(Modifier.height(24.dp))
-            Text(
-                "Favoris",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            bookmarks.take(6).forEach { bookmark ->
-                BookmarkLine(bookmark = bookmark, onOpen = { browserVm.openUrl(it) })
-            }
-        }
         Spacer(Modifier.height(32.dp))
     }
 }
 
 @Composable
-private fun QuickLinkTile(label: String, url: String, onOpen: (String) -> Unit) {
+private fun EngineWordmark(engineName: String) {
+    if (engineName == "Google") {
+        Text(
+            text = buildAnnotatedString {
+                val colors = listOf(
+                    Color(0xFF4285F4),
+                    Color(0xFFEA4335),
+                    Color(0xFFFBBC05),
+                    Color(0xFF4285F4),
+                    Color(0xFF34A853),
+                    Color(0xFFEA4335)
+                )
+                "Google".forEachIndexed { index, char ->
+                    withStyle(SpanStyle(color = colors[index])) { append(char) }
+                }
+            },
+            style = MaterialTheme.typography.headlineLarge,
+            modifier = Modifier.padding(vertical = 4.dp)
+        )
+    } else {
+        Text(
+            text = engineName,
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+@Composable
+private fun ShortcutIconTile(tile: ShortcutTile, onOpen: (String) -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.clickable { onOpen(url) }
+        modifier = Modifier
+            .width(72.dp)
+            .clickable { onOpen(tile.url) }
     ) {
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                .background(MaterialTheme.colorScheme.surface, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                label.firstOrNull()?.uppercase() ?: "?",
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                tile.label.firstOrNull()?.uppercase() ?: "?",
+                color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.titleMedium
             )
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
-            label,
+            tile.label,
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun BookmarkLine(bookmark: BookmarkEntity, onOpen: (String) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onOpen(bookmark.url) }
-            .padding(vertical = 6.dp)
-    ) {
-        Spacer(Modifier.width(8.dp))
-        Column {
-            Text(bookmark.title.ifBlank { bookmark.url }, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-            Text(
-                bookmark.url,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-        }
     }
 }
