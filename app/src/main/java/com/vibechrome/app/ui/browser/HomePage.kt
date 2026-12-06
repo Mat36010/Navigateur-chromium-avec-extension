@@ -69,6 +69,7 @@ fun HomePage(
     var query by rememberSaveable { mutableStateOf("") }
 
     val tiles = remember(history) {
+        runCatching {
         val fromHistory = history
             .filter { it.url.startsWith("http") }
             .groupingBy { entry ->
@@ -83,6 +84,7 @@ fun HomePage(
         fromHistory.forEach { merged.putIfAbsent(it.url, it) }
         defaultTiles.forEach { merged.putIfAbsent(it.url, it) }
         merged.values.take(8)
+        }.getOrDefault(defaultTiles)
     }
 
     Column(

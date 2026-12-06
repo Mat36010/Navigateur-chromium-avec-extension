@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
@@ -120,7 +121,12 @@ class SettingsRepository(private val context: Context) {
         val askDownloadLocation = booleanPreferencesKey("ask_download_location")
     }
 
-    val settings: Flow<BrowserSettings> = context.dataStore.data.map { p ->
+    val settings: Flow<BrowserSettings> = context.dataStore.data
+        .catch { e ->
+            android.util.Log.e("VibeChrome", "DataStore illisible, valeurs par défaut appliquées", e)
+            emit(androidx.datastore.preferences.core.emptyPreferences())
+        }
+        .map { p ->
         BrowserSettings(
             themeMode = runCatching { ThemeMode.valueOf(p[Keys.themeMode] ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM),
             addressBarTop = p[Keys.addressBarTop] ?: true,
