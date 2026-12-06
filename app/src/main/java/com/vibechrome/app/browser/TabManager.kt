@@ -196,8 +196,9 @@ class TabManager(
                     injectForPage(view, url, runAt = "document_idle")
                 }, 250)
                 if (!tab.isPrivate && url.startsWith("http")) {
+                    val pageTitle = view.title ?: url
                     scope.launch(Dispatchers.IO) {
-                        historyRepository.record(url, view.title ?: url)
+                        historyRepository.record(url, pageTitle)
                     }
                 }
             }
