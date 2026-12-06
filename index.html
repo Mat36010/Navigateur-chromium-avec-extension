@@ -136,9 +136,9 @@
         avec la structure des extensions Chromium (<code>manifest.json</code> v3).
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="app-debug.apk" download>⬇️ Télécharger l'APK (v0.1.0)</a>
+        <a class="btn btn-primary" href="app-debug.apk" download>⬇️ Télécharger l'APK (v0.2.0 — VibeChrome)</a>
+        <a class="btn btn-secondary" href="app-debug-v0.1.0.apk" download>Archive v0.1.0</a>
         <a class="btn btn-secondary" href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">Voir le code source</a>
-        <a class="btn btn-secondary" href="https://github.com/Mat36010/Navigateur-chromium-avec-extension/pull/1">Suivre la PR Étape 1</a>
       </div>
     </div>
   </div>
@@ -150,9 +150,9 @@
       <div class="grid">
         <div class="card"><div class="icon">🌐</div><h3>Moteur WebView complet</h3><p>JavaScript, DOM Storage, zoom, navigation interne&nbsp;: les liens ne quittent jamais le navigateur.</p></div>
         <div class="card"><div class="icon">🔍</div><h3>Barre d'adresse intelligente</h3><p>Saisissez une URL ou un terme de recherche&nbsp;: VibeBrowser détecte automatiquement et lance la recherche DuckDuckGo.</p></div>
-        <div class="card"><div class="icon">🗂️</div><h3>Multi-onglets</h3><p>Création, bascule et fermeture d'onglets avec liste et aperçu — à venir à l'étape 2.</p></div>
+        <div class="card"><div class="icon">🗂️</div><h3>Multi-onglets</h3><p>Grille d'onglets avec aperçu, fermeture individuelle et onglets de navigation privée séparés.</p></div>
         <div class="card"><div class="icon">🕵️</div><h3>Navigation privée</h3><p>Aucun historique ni cookie persistant en mode privé.</p></div>
-        <div class="card"><div class="icon">🛡️</div><h3>Blocage de traqueurs</h3><p>Interception des requêtes publicitaires et traqueurs via <code>shouldInterceptRequest</code>, avec liste d'hôtes configurable.</p></div>
+        <div class="card"><div class="icon">🛡️</div><h3>Blocage de traqueurs</h3><p>Interception des requêtes publicitaires et traqueurs via <code>shouldInterceptRequest</code>, avec règles d'extensions.</p></div>
         <div class="card"><div class="icon">🎨</div><h3>Material 3 dynamique</h3><p>Interface Jetpack Compose, thème clair/sombre et couleurs dynamiques Android&nbsp;12+.</p></div>
       </div>
     </div>
@@ -185,7 +185,8 @@
       <p class="section-sub">Le développement avance étape par étape.</p>
       <div class="roadmap">
         <div class="step"><div class="dot done">✓</div><div><h4>Étape 1 — Squelette compilable</h4><p>Gradle KTS, Material 3, MainActivity, barre d'adresse + WebView (DuckDuckGo par défaut).</p></div></div>
-        <div class="step"><div class="dot todo">2</div><div><h4>Étape 2 — Navigateur complet</h4><p>Multi-onglets, navigation privée, blocage de traqueurs.</p></div></div>
+        <div class="step"><div class="dot done">✓</div><div><h4>VibeChrome — Interface Chrome & paramètres</h4><p>Omnibox style Chrome, multi-onglets, navigation privée, paramètres complets, moteurs de recherche personnalisables, téléchargements.</p></div></div>
+        <div class="step"><div class="dot done">✓</div><div><h4>Moteur d'extensions hybride</h4><p>Import .zip (Chrome MV3) et .xpi (Firefox), bridge chrome.* / browser.*, popups, 2 extensions pré-packagées.</p></div></div>
         <div class="step"><div class="dot todo">3</div><div><h4>Étape 3 — Moteur d'extensions</h4><p>Import .zip, parsing manifest.json v3, écran de gestion, injection content_scripts.</p></div></div>
         <div class="step"><div class="dot todo">4</div><div><h4>Étape 4 — Bridge chrome.* & popups</h4><p>Polyfill chrome.storage / runtime / tabs, popups dans ModalBottomSheet, extension de démonstration pré-packagée.</p></div></div>
       </div>
