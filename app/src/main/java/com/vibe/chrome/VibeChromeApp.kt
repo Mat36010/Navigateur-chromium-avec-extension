@@ -1,12 +1,12 @@
 package com.vibe.chrome
 
 import android.app.Application
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 
 class VibeChromeApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        DiagnosticBuffer.installCrashHandler()
-        DiagnosticBuffer.log("app", "VibeChrome ${BuildConfig.VERSION_NAME} démarré")
+        DiagnosticRepository.installCrashHandler()
+        DiagnosticRepository.log("app", "VibeChrome ${BuildConfig.VERSION_NAME} démarré")
     }
 }

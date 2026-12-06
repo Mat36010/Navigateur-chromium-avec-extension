@@ -54,6 +54,10 @@ class SettingsRepository(context: Context) {
         get() = prefs.getBoolean(KEY_EXTENSIONS_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_EXTENSIONS_ENABLED, value).apply()
 
+    var developerMode: Boolean
+        get() = prefs.getBoolean(KEY_DEVELOPER_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEVELOPER_MODE, value).apply()
+
     fun urlForQuery(input: String): String {
         val trimmed = input.trim()
         if (trimmed.isEmpty()) return homepage
@@ -80,5 +84,6 @@ class SettingsRepository(context: Context) {
         const val KEY_BLOCK_IMAGES = "block_images"
         const val KEY_THEME = "theme_mode"
         const val KEY_EXTENSIONS_ENABLED = "extensions_enabled"
+        const val KEY_DEVELOPER_MODE = "developer_mode"
     }
 }

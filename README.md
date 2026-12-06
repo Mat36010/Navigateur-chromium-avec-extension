@@ -12,7 +12,15 @@ Navigateur Android natif (Kotlin + Jetpack Compose Material 3) avec un **moteur 
 - **Téléchargements** avec barre de progression en direct (états : en cours / terminé / annulé / échec), stockage dans `filesDir/Downloads` + copie dans `Download/`.
 - **Paramètres** : moteur de recherche, page d'accueil, JavaScript, mode bureau, blocage d'images, moteur d'extensions on/off.
 - **Thème** : Sombre (défaut), Clair ou Système.
-- **Diagnostic** : buffer de logs en mémoire (`[browser]`, `[ext]`, `[bridge]`, `[inject]`, `[download]`, `[crash]`), filtrable, copiable, exportable, avec capture des crashs non interceptés.
+- **Menu développeur (Bloc C)** : 5 appuis sur le numéro de version `0.2.0` dans *Paramètres → À propos* activent le **mode développeur** (persistant), avec compteur d'appuis restants et ouverture directe du Diagnostic.
+
+### Diagnostic & Outils développeur (Bloc C)
+- **Collecteur centralisé** `DiagnosticRepository` (buffer 500 événements, `StateFlow`) branché aux vrais points du code :
+  - **WebView** : `onReceivedError`, `onReceivedHttpError`, `onRenderProcessGone` (recréation de l'onglet), navigations, bascule User-Agent bureau.
+  - **Réseau** : URLs d'images réellement bloquées via `shouldInterceptRequest` (option « bloquer les images »).
+  - **Extensions** : chargement/activation/désactivation, erreurs de parsing, correspondances `matches`, injections JS/CSS (succès et échecs), appels/erreurs du bridge `chrome.*`/`browser.*`.
+  - **Téléchargements** : démarrages, réussites, annulations, échecs.
+- **Écran Diagnostic** : résumé système (appareil, Android, version WebView, User-Agent, RAM libre/total, onglets actifs, extensions chargées/actives), journal filtrable en temps réel (catégories Tout/WebView/Extensions/Réseau/Téléchargements + niveaux INFO/WARN/ERROR + recherche texte + auto-scroll), actions **Copier le rapport complet**, **Tester un événement**, **Exporter** (fichier `.log`) et **Effacer les logs**.
 
 ### Moteur d'extensions (Bloc B)
 - **Import** : archives `.zip` / `.xpi` (SAF) **ou dossier décompressé**, extraction protégée contre le **Zip Slip** dans `filesDir/extensions/<extension_id>/`.
@@ -46,6 +54,7 @@ Tests unitaires (patterns d'URL, parsing de manifest, storage, Zip Slip) :
 ## Tester les extensions de démonstration
 
 1. Installer l'APK et lancer VibeChrome.
+0. **Vérifier les logs de diagnostic** : *Paramètres → À propos* → 5 appuis sur `0.2.0` → l'écran Diagnostic s'ouvre ; naviguer sur une page et ouvrir un popup d'extension : les entrées `[WEBVIEW]`, `[EXTENSION]` (injections, bridge) et `[DOWNLOAD]` remontent en temps réel (bouton *Tester un événement* pour valider le flux).
 2. Icône extensions (omnibox) → `Vibe Dark Mode` et `Vibe Page Inspector` doivent apparaître.
 3. **Dark Mode (Chrome)** : ouvrir le popup, activer le mode sombre → les pages http(s) reçoivent le filtre ; l'état persiste (rechargement inclus).
 4. **Page Inspector (Firefox)** : naviguer sur une page http(s), ouvrir le popup → compteurs mots/liens/images via `browser.tabs.sendMessage` ; bouton « Enregistrer le rapport » → `storage.local`.

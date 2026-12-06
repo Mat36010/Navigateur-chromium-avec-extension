@@ -1,5 +1,9 @@
 package com.vibe.chrome.ui
 
+import android.app.ActivityManager
+import android.os.Build
+import android.webkit.WebSettings
+import android.webkit.WebView
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,10 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -29,8 +33,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,7 +48,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.browser.BrowserViewModel
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import com.vibe.chrome.downloads.DownloadState
 import com.vibe.chrome.downloads.DownloadsManager
 import com.vibe.chrome.settings.SearchEngines
@@ -50,6 +59,8 @@ import com.vibe.chrome.settings.SettingsRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private const val VERSION_TAP_TARGET = 5
 
 @Composable
 fun DownloadsScreen(downloads: DownloadsManager) {
@@ -128,7 +139,11 @@ fun DownloadsScreen(downloads: DownloadsManager) {
 }
 
 @Composable
-fun SettingsScreen(settings: SettingsRepository, onThemeChanged: () -> Unit) {
+fun SettingsScreen(
+    settings: SettingsRepository,
+    onThemeChanged: () -> Unit,
+    onOpenDiagnostic: () -> Unit
+) {
     var engineId by remember { mutableStateOf(settings.searchEngineId) }
     var homepage by remember { mutableStateOf(settings.homepage) }
     var javascriptEnabled by remember { mutableStateOf(settings.javascriptEnabled) }
@@ -136,6 +151,8 @@ fun SettingsScreen(settings: SettingsRepository, onThemeChanged: () -> Unit) {
     var blockImages by remember { mutableStateOf(settings.blockImages) }
     var themeMode by remember { mutableStateOf(settings.themeMode) }
     var extensionsEnabled by remember { mutableStateOf(settings.extensionsEnabled) }
+    var developerMode by remember { mutableStateOf(settings.developerMode) }
+    var versionTaps by remember { mutableIntStateOf(0) }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Paramètres", fontSize = 20.sp, fontWeight = FontWeight.Bold)
@@ -218,6 +235,51 @@ fun SettingsScreen(settings: SettingsRepository, onThemeChanged: () -> Unit) {
                 )
             }
         }
+
+        Spacer(Modifier.height(20.dp))
+        Text("À propos", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            "VibeChrome ${com.vibe.chrome.BuildConfig.VERSION_NAME} (versionCode ${com.vibe.chrome.BuildConfig.VERSION_CODE})",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.clickable {
+                if (developerMode) {
+                    onOpenDiagnostic()
+                } else {
+                    versionTaps += 1
+                    if (versionTaps % VERSION_TAP_TARGET == 0) {
+                        developerMode = true
+                        settings.developerMode = true
+                        DiagnosticRepository.log(
+                            DiagnosticCategory.SYSTEM,
+                            DiagnosticLevel.INFO,
+                            "Mode développeur activé (appui sur la version)"
+                        )
+                        onOpenDiagnostic()
+                    }
+                }
+            }
+        )
+        if (!developerMode && versionTaps > 0) {
+            val remaining = VERSION_TAP_TARGET - (versionTaps % VERSION_TAP_TARGET)
+            Text(
+                "Encore $remaining appui(s) pour activer le mode développeur…",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (developerMode) {
+            Text(
+                "Mode développeur actif — appui sur la version → Diagnostic & Outils",
+                fontSize = 11.sp,
+                color = SuccessColor
+            )
+            Spacer(Modifier.height(6.dp))
+            OutlinedButton(onClick = onOpenDiagnostic) {
+                Text("Diagnostic & Outils développeur")
+            }
+        }
     }
 }
 
@@ -233,63 +295,196 @@ private fun SettingSwitch(label: String, checked: Boolean, onChange: (Boolean) -
 }
 
 @Composable
-fun DiagnosticsScreen() {
-    var version by remember { mutableStateOf(DiagnosticBuffer.version) }
-    val logs = remember(version) { DiagnosticBuffer.snapshot() }
-    var filter by remember { mutableStateOf("") }
-    var exportMessage by remember { mutableStateOf<String?>(null) }
-    val clipboard = LocalClipboardManager.current
+fun DiagnosticScreen(viewModel: BrowserViewModel) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val allEvents by DiagnosticRepository.events.collectAsState()
+
+    var categoryFilter by remember { mutableStateOf<DiagnosticCategory?>(null) }
+    var levelFilter by remember { mutableStateOf<DiagnosticLevel?>(null) }
+    var query by remember { mutableStateOf("") }
+    var autoScroll by remember { mutableStateOf(true) }
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+
+    val extensions by viewModel.engine.extensions.collectAsState()
+    val tabs by viewModel.tabs.collectAsState()
+    val filteredEvents = remember(allEvents, categoryFilter, levelFilter, query) {
+        DiagnosticRepository.filtered(categoryFilter, levelFilter, query)
+    }
+
+    val activityManager = remember {
+        context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? ActivityManager
+    }
+    val memoryInfo = remember(allEvents.size) {
+        ActivityManager.MemoryInfo().also { info ->
+            runCatching { activityManager?.getMemoryInfo(info) }
+        }
+    }
+    val webViewPackage = remember { runCatching { WebView.getCurrentWebViewPackage() }.getOrNull() }
+    val defaultUa = remember { runCatching { WebSettings.getDefaultUserAgent(context) }.getOrDefault("inconnu") }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        Text("Diagnostic & Outils développeur", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(10.dp))
+
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(16.dp)
         ) {
-            Text("Diagnostic", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Row {
-                TextButton(onClick = {
-                    clipboard.setText(AnnotatedString(logs.joinToString("\n")))
-                }) { Text("Copier") }
-                TextButton(onClick = {
-                    val dir = java.io.File(context.getExternalFilesDir(null), "logs")
-                    val file = java.io.File(dir, "vibechrome-${System.currentTimeMillis()}.log")
-                    val ok = DiagnosticBuffer.exportTo(file)
-                    exportMessage = if (ok) "Exporté : ${file.absolutePath}" else "Échec de l'export"
-                    version = DiagnosticBuffer.version
-                }) { Text("Exporter") }
-                TextButton(onClick = {
-                    DiagnosticBuffer.clear()
-                    version = DiagnosticBuffer.version
-                }) { Text("Effacer") }
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                SummaryRow("Appareil", "${Build.MANUFACTURER} ${Build.MODEL}")
+                SummaryRow("Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                SummaryRow(
+                    "WebView",
+                    "${webViewPackage?.versionName ?: "inconnu"} (${webViewPackage?.packageName?.substringAfterLast('.') ?: "?"})"
+                )
+                SummaryRow("User-Agent", defaultUa.take(60) + "…")
+                SummaryRow(
+                    "RAM",
+                    "libre ${formatBytes(memoryInfo.availMem)} / total ${formatBytes(memoryInfo.totalMem)}"
+                )
+                SummaryRow("Onglets actifs", "${tabs.size} (privés: ${tabs.count { it.incognito }})")
+                SummaryRow(
+                    "Extensions",
+                    "${extensions.size} chargée(s), ${extensions.count { it.enabled }} active(s)"
+                )
             }
         }
-        OutlinedTextField(
-            value = filter,
-            onValueChange = { filter = it },
-            label = { Text("Filtrer (tag ou texte)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true
-        )
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            FilterChip(
+                selected = categoryFilter == null,
+                onClick = { categoryFilter = null },
+                label = { Text("Tout", fontSize = 12.sp) }
+            )
+            DiagnosticCategory.entries.filter { it != DiagnosticCategory.SYSTEM }.forEach { category ->
+                FilterChip(
+                    selected = categoryFilter == category,
+                    onClick = { categoryFilter = if (categoryFilter == category) null else category },
+                    label = { Text(category.label, fontSize = 12.sp) }
+                )
+            }
+        }
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            FilterChip(
+                selected = levelFilter == null,
+                onClick = { levelFilter = null },
+                label = { Text("Tous niveaux", fontSize = 12.sp) }
+            )
+            listOf(DiagnosticLevel.INFO, DiagnosticLevel.WARN, DiagnosticLevel.ERROR).forEach { level ->
+                FilterChip(
+                    selected = levelFilter == level,
+                    onClick = { levelFilter = if (levelFilter == level) null else level },
+                    label = { Text(level.name, fontSize = 12.sp) }
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                label = { Text("Recherche dans les logs") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Auto-scroll", fontSize = 11.sp)
+            Switch(checked = autoScroll, onCheckedChange = { autoScroll = it })
+        }
+
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = {
+                val report = buildString {
+                    appendLine("=== Rapport VibeChrome ${com.vibe.chrome.BuildConfig.VERSION_NAME} ===")
+                    appendLine("Appareil: ${Build.MANUFACTURER} ${Build.MODEL} — Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                    appendLine("WebView: ${webViewPackage?.versionName ?: "?"} — ${webViewPackage?.packageName ?: "?"}")
+                    appendLine("User-Agent: $defaultUa")
+                    appendLine("RAM: libre ${formatBytes(memoryInfo.availMem)} / total ${formatBytes(memoryInfo.totalMem)}")
+                    appendLine("Onglets: ${tabs.size} (privés: ${tabs.count { it.incognito }})")
+                    appendLine("Extensions (${extensions.size}):")
+                    extensions.forEach { extension ->
+                        appendLine("  - ${extension.name} v${extension.version} [${extension.type}] enabled=${extension.enabled} (${extension.id})")
+                    }
+                    appendLine()
+                    appendLine("=== Logs (${filteredEvents.size}/${allEvents.size}) ===")
+                    append(DiagnosticRepository.formattedLogs(filteredEvents))
+                }
+                clipboard.setText(AnnotatedString(report))
+                exportMessage = "Rapport copié (${filteredEvents.size} lignes de logs)"
+            }) { Text("Copier le rapport") }
+            TextButton(onClick = {
+                DiagnosticRepository.log(
+                    DiagnosticCategory.SYSTEM,
+                    DiagnosticLevel.INFO,
+                    "Événement de test à ${SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())}"
+                )
+                exportMessage = "Événement de test ajouté"
+            }) { Text("Tester") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            TextButton(onClick = {
+                val dir = java.io.File(context.getExternalFilesDir(null), "logs")
+                val file = java.io.File(dir, "vibechrome-${System.currentTimeMillis()}.log")
+                val ok = DiagnosticRepository.exportTo(file)
+                exportMessage = if (ok) "Exporté : ${file.absolutePath}" else "Échec de l'export"
+            }) { Text("Exporter") }
+            TextButton(onClick = {
+                DiagnosticRepository.clear()
+                exportMessage = null
+            }) { Text("Effacer les logs", color = MaterialTheme.colorScheme.error) }
+        }
         exportMessage?.let {
-            Spacer(Modifier.height(4.dp))
             Text(it, fontSize = 11.sp, color = SuccessColor)
         }
-        Spacer(Modifier.height(8.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            items(logs.filter { filter.isBlank() || it.contains(filter, ignoreCase = true) }) { line ->
+
+        Spacer(Modifier.height(6.dp))
+        val listState = rememberLazyListState()
+        LaunchedEffect(filteredEvents.size, autoScroll) {
+            if (autoScroll && filteredEvents.isNotEmpty()) {
+                listState.animateScrollToItem(filteredEvents.size - 1)
+            }
+        }
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            items(filteredEvents, key = { it.timestamp.toString() + "-" + it.message.hashCode() }) { event ->
                 Text(
-                    line,
+                    event.formatted(),
                     fontSize = 10.sp,
                     fontFamily = FontFamily.Monospace,
-                    color = when {
-                        line.contains("[crash]") || line.contains("[inject] Erreur") -> ErrorColor
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    color = when (event.level) {
+                        DiagnosticLevel.ERROR -> ErrorColor
+                        DiagnosticLevel.WARN -> PrimaryPurple
+                        DiagnosticLevel.INFO -> MaterialTheme.colorScheme.onSurfaceVariant
                     }
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(end = 8.dp)
+        )
+        Text(
+            value,
+            fontSize = 12.sp,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -303,4 +498,3 @@ private fun formatBytes(bytes: Long): String {
         else -> "$bytes o"
     }
 }
-

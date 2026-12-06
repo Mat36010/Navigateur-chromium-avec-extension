@@ -1,6 +1,8 @@
 package com.vibe.chrome.extensions
 
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import java.io.File
 
 data class InjectionPlan(
@@ -47,8 +49,17 @@ class ScriptInjector {
                 val file = File(extension.directory, jsPath.trimStart('/'))
                 if (file.isFile) {
                     evaluate(webView, extension.id, file.readText(), jsPath)
+                    DiagnosticRepository.log(
+                        DiagnosticCategory.EXTENSION,
+                        DiagnosticLevel.INFO,
+                        "Injecté $jsPath (${extension.id})"
+                    )
                 } else {
-                    DiagnosticBuffer.log("inject", "Fichier absent: $jsPath (${extension.id})")
+                    DiagnosticRepository.log(
+                        DiagnosticCategory.EXTENSION,
+                        DiagnosticLevel.WARN,
+                        "Fichier absent: $jsPath (${extension.id})"
+                    )
                 }
             }
         }
@@ -73,7 +84,11 @@ class ScriptInjector {
         try {
             webView.evaluateJavascript(wrapScript(extensionId, script), null)
         } catch (error: Exception) {
-            DiagnosticBuffer.log("inject", "Erreur injection $source ($extensionId): ${error.message}")
+            DiagnosticRepository.log(
+                DiagnosticCategory.EXTENSION,
+                DiagnosticLevel.ERROR,
+                "Erreur injection $source ($extensionId): ${error.message}"
+            )
         }
     }
 

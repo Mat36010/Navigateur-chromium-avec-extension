@@ -1,6 +1,8 @@
 package com.vibe.chrome.downloads
 
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +47,7 @@ class DownloadsManager(private val downloadDir: File) {
         val fileName = sanitizeFileName(suggestedName ?: guessFileName(url))
         updateItem { existing -> if (existing.id == id) itemFor(id, url, fileName) else existing }
         _items.value = _items.value.filterNot { it.id == id } + DownloadItem(id, url, fileName, 0L, -1L, DownloadState.ACTIVE)
-        DiagnosticBuffer.log("download", "Démarrage: $fileName ($url)")
+        DiagnosticRepository.log("download", "Démarrage: $fileName ($url)")
         jobs[id] = CoroutineScope(Dispatchers.IO).launch {
             runDownload(id, url, fileName)
         }
@@ -55,7 +57,7 @@ class DownloadsManager(private val downloadDir: File) {
     fun cancel(id: Long) {
         jobs[id]?.cancel()
         updateItem { if (it.id == id) it.copy(state = DownloadState.CANCELLED, error = "Annulé") else it }
-        DiagnosticBuffer.log("download", "Annulé #$id")
+        DiagnosticRepository.log("download", "Annulé #$id")
     }
 
     fun clearFinished() {
@@ -112,13 +114,17 @@ class DownloadsManager(private val downloadDir: File) {
                     break
                 }
                 updateItem { if (it.id == id) it.copy(state = DownloadState.DONE) else it }
-                DiagnosticBuffer.log("download", "Terminé: $fileName")
+                DiagnosticRepository.log("download", "Terminé: $fileName")
                 saveToPublicDownloads(outFile)
             }
         } catch (error: Exception) {
             val state = if (error.message == "Annulé") DownloadState.CANCELLED else DownloadState.FAILED
             updateItem { if (it.id == id) it.copy(state = state, error = error.message ?: "Erreur inconnue") else it }
-            DiagnosticBuffer.log("download", "Échec $fileName: ${error.message}")
+            DiagnosticRepository.log(
+                DiagnosticCategory.DOWNLOAD,
+                if (state == DownloadState.CANCELLED) DiagnosticLevel.WARN else DiagnosticLevel.ERROR,
+                "Échec $fileName: ${error.message}"
+            )
         } finally {
             connection?.disconnect()
             jobs.remove(id)
@@ -131,9 +137,9 @@ class DownloadsManager(private val downloadDir: File) {
             if (!downloads.canWrite()) return
             val target = File(downloads, file.name)
             file.copyTo(target, overwrite = true)
-            DiagnosticBuffer.log("download", "Copié dans Download/: ${target.name}")
+            DiagnosticRepository.log("download", "Copié dans Download/: ${target.name}")
         } catch (error: Exception) {
-            DiagnosticBuffer.log("download", "Copie Download/ ignorée: ${error.message}")
+            DiagnosticRepository.log("download", "Copie Download/ ignorée: ${error.message}")
         }
     }
 

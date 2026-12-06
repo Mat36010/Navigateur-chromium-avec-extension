@@ -12,7 +12,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import com.vibe.chrome.downloads.DownloadsManager
 import com.vibe.chrome.extensions.BridgeJs
 import com.vibe.chrome.extensions.ExtensionEngine
@@ -72,7 +74,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch(Dispatchers.Main) {
             newTab(incognito = false)
         }
-        DiagnosticBuffer.log("browser", "VibeChrome initialisé")
+        DiagnosticRepository.log("browser", "VibeChrome initialisé")
     }
 
     fun activeTab(): Tab? = _tabs.value.firstOrNull { it.id == _activeTabId.value }
@@ -81,7 +83,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     fun setActiveTab(tabId: Int) {
         _activeTabId.value = tabId
-        DiagnosticBuffer.log("browser", "Onglet actif #$tabId")
+        DiagnosticRepository.log("browser", "Onglet actif #$tabId")
     }
 
     fun newTab(incognito: Boolean, startUrl: String? = null) {
@@ -89,7 +91,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val url = startUrl ?: if (incognito) "about:blank" else settings.homepage
         _tabs.value = _tabs.value + Tab(id, incognito, url, if (incognito) "Onglet privé" else "Nouvel onglet")
         _activeTabId.value = id
-        DiagnosticBuffer.log("browser", "Nouvel onglet #$id${if (incognito) " (privé)" else ""}")
+        DiagnosticRepository.log("browser", "Nouvel onglet #$id${if (incognito) " (privé)" else ""}")
     }
 
     fun closeTab(tabId: Int) {
@@ -102,7 +104,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         if (remaining.isEmpty()) {
             newTab(incognito = false)
         }
-        DiagnosticBuffer.log("browser", "Onglet #$tabId fermé")
+        DiagnosticRepository.log("browser", "Onglet #$tabId fermé")
     }
 
     fun navigate(tabId: Int, rawInput: String) {
@@ -181,11 +183,66 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
         webView.webViewClient = object : WebViewClient() {
 
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): android.webkit.WebResourceResponse? {
+                if (settings.blockImages && request.url.toString().isImageUrl()) {
+                    DiagnosticRepository.log(
+                        DiagnosticCategory.NETWORK,
+                        DiagnosticLevel.WARN,
+                        "Bloqué (image): ${request.url}"
+                    )
+                    return android.webkit.WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                super.onReceivedError(view, request, error)
+                if (request.isForMainFrame) {
+                    DiagnosticRepository.log(
+                        DiagnosticCategory.WEBVIEW,
+                        DiagnosticLevel.ERROR,
+                        "Erreur de chargement: ${error.description} (${request.url})"
+                    )
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: android.webkit.WebResourceResponse
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                if (request.isForMainFrame) {
+                    DiagnosticRepository.log(
+                        DiagnosticCategory.WEBVIEW,
+                        DiagnosticLevel.WARN,
+                        "HTTP ${errorResponse.statusCode}: ${request.url}"
+                    )
+                }
+            }
+
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                DiagnosticRepository.log(
+                    DiagnosticCategory.WEBVIEW,
+                    DiagnosticLevel.ERROR,
+                    "Rendu interrompu (didCrash=${detail.didCrash()}) — onglet #$tabId recréé au prochain affichage"
+                )
+                webViews.remove(tabId)?.destroyCompat()
+                return true
+            }
+
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                 super.onPageStarted(view, url, favicon)
                 setLoading(tabId, true)
                 updateTab(tabId) { it.copy(url = url) }
-                DiagnosticBuffer.log("browser", "Chargement: $url")
+                DiagnosticRepository.log("browser", "Chargement: $url")
                 if (settings.extensionsEnabled && !incognito) {
                     engine.activeExtensions().forEach { extension ->
                         view.evaluateJavascript(BridgeJs.source(extension.id), null)
@@ -201,7 +258,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     try {
                         injector.inject(view, url, engine.extensions.value)
                     } catch (error: Exception) {
-                        DiagnosticBuffer.log("inject", "Échec injection: ${error.message}")
+                        DiagnosticRepository.log("inject", "Échec injection: ${error.message}")
                     }
                 }
             }
@@ -209,6 +266,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
                 updateTab(tabId) { it.copy(url = url) }
+                if (!isReload) {
+                    DiagnosticRepository.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Navigation: $url")
+                }
             }
         }
 
@@ -228,7 +288,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
         webViews[tabId] = webView
         webView.loadUrl(activeTab()?.url ?: settings.homepage)
-        DiagnosticBuffer.log("browser", "WebView #$tabId créé (privé=$incognito)")
+        DiagnosticRepository.log("browser", "WebView #$tabId créé (privé=$incognito)")
         return webView
     }
 
@@ -245,11 +305,21 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             allowFileAccess = true
             userAgentString = if (settings.desktopMode) {
-                "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+                val desktopUa = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+                DiagnosticRepository.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "User-Agent: mode bureau")
+                desktopUa
             } else {
                 userAgentString.replace("; wv", "")
             }
             blockNetworkImage = settings.blockImages
+        }
+    }
+
+    private fun String.isImageUrl(): Boolean {
+        val lower = lowercase()
+        return lower.substringBefore('?').let { path ->
+            path.endsWith(".png") || path.endsWith(".jpg") || path.endsWith(".jpeg") ||
+                path.endsWith(".gif") || path.endsWith(".webp") || path.endsWith(".svg")
         }
     }
 
@@ -261,12 +331,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             (parent as? android.view.ViewGroup)?.removeView(this)
             destroy()
         } catch (error: Exception) {
-            DiagnosticBuffer.log("browser", "Destruction WebView: ${error.message}")
+            DiagnosticRepository.log("browser", "Destruction WebView: ${error.message}")
         }
     }
 
     fun handleExternalLink(uri: Uri): Boolean {
-        DiagnosticBuffer.log("browser", "Lien externe non géré: $uri")
+        DiagnosticRepository.log("browser", "Lien externe non géré: $uri")
         return false
     }
 }

@@ -2,7 +2,9 @@ package com.vibe.chrome.extensions
 
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -70,7 +72,7 @@ object ExtensionStorage {
         try {
             storageFile(extensionDirectory).writeText(all.toString())
         } catch (error: Exception) {
-            DiagnosticBuffer.log("ext", "Écriture storage échouée: ${error.message}")
+            DiagnosticRepository.log("ext", "Écriture storage échouée: ${error.message}")
         }
     }
 }
@@ -87,7 +89,11 @@ class ExtensionHostInterface(
     fun callHost(method: String, extensionId: String, callId: String, argsJson: String?) {
         val extension = extensionLookup(extensionId)
         if (extension == null) {
-            DiagnosticBuffer.log("bridge", "Extension inconnue: $extensionId")
+            DiagnosticRepository.log(
+                DiagnosticCategory.EXTENSION,
+                DiagnosticLevel.WARN,
+                "Bridge: extension inconnue: $extensionId"
+            )
             respond(callId, null)
             return
         }
@@ -145,7 +151,11 @@ class ExtensionHostInterface(
                 else -> respond(callId, null)
             }
         } catch (error: Exception) {
-            DiagnosticBuffer.log("bridge", "$method($extensionId): ${error.message}")
+            DiagnosticRepository.log(
+                DiagnosticCategory.EXTENSION,
+                DiagnosticLevel.ERROR,
+                "Bridge $method($extensionId): ${error.message}"
+            )
             respond(callId, null)
         }
     }
@@ -195,7 +205,7 @@ class ExtensionHostInterface(
             try {
                 ownerWebView.evaluateJavascript(script, null)
             } catch (error: Exception) {
-                DiagnosticBuffer.log("bridge", "Réponse perdue: ${error.message}")
+                DiagnosticRepository.log("bridge", "Réponse perdue: ${error.message}")
             }
         }
     }
@@ -252,7 +262,7 @@ class ExtensionRouter(
                 deliverTo(senderWebView, callId, "null")
             }
         }
-        DiagnosticBuffer.log("bridge", "Message $senderExtensionId -> onglet actif")
+        DiagnosticRepository.log("bridge", "Message $senderExtensionId -> onglet actif")
     }
 
     private fun deliverTo(webView: WebView, callId: String, payloadJson: String) {
@@ -260,7 +270,7 @@ class ExtensionRouter(
             try {
                 webView.evaluateJavascript("window.__vibeHostDeliver('$callId', ${JSONObject.quote(payloadJson)});", null)
             } catch (error: Exception) {
-                DiagnosticBuffer.log("bridge", "Réponse non délivrée: ${error.message}")
+                DiagnosticRepository.log("bridge", "Réponse non délivrée: ${error.message}")
             }
         }
     }

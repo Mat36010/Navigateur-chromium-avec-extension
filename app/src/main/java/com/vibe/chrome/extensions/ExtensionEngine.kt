@@ -1,7 +1,9 @@
 package com.vibe.chrome.extensions
 
 import android.content.Context
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,12 +37,16 @@ class ExtensionEngine(private val context: Context) {
                         enabled = prefs.getBoolean(dir.name, true)
                     )
                 } catch (error: Exception) {
-                    DiagnosticBuffer.log("ext", "Manifest illisible (${dir.name}): ${error.message}")
+                    DiagnosticRepository.log(
+                        DiagnosticCategory.EXTENSION,
+                        DiagnosticLevel.ERROR,
+                        "Manifest illisible (${dir.name}): ${error.message}"
+                    )
                     null
                 }
             } ?: emptyList()
             _extensions.value = loaded.sortedBy { it.name.lowercase() }
-            DiagnosticBuffer.log("ext", "${loaded.size} extension(s) chargée(s)")
+            DiagnosticRepository.log("ext", "${loaded.size} extension(s) chargée(s)")
         }
     }
 
@@ -50,11 +56,11 @@ class ExtensionEngine(private val context: Context) {
                 prefs.edit().putBoolean(result.extension.id, true).apply()
                 _extensions.value = _extensions.value.filterNot { it.id == result.extension.id } + result.extension
                 _lastError.value = null
-                DiagnosticBuffer.log("ext", "Installée: ${result.extension.name} (${result.extension.type})")
+                DiagnosticRepository.log("ext", "Installée: ${result.extension.name} (${result.extension.type})")
             }
             is ImportResult.Failure -> {
                 _lastError.value = result.reason
-                DiagnosticBuffer.log("ext", "Import refusé: ${result.reason}")
+                DiagnosticRepository.log("ext", "Import refusé: ${result.reason}")
             }
         }
     }
@@ -63,13 +69,13 @@ class ExtensionEngine(private val context: Context) {
         prefs.edit().putBoolean(extension.id, true).apply()
         _extensions.value = _extensions.value.filterNot { it.id == extension.id } + extension
         _lastError.value = null
-        DiagnosticBuffer.log("ext", "Installée (dossier): ${extension.name} (${extension.type})")
+        DiagnosticRepository.log("ext", "Installée (dossier): ${extension.name} (${extension.type})")
     }
 
     fun setEnabled(id: String, enabled: Boolean) {
         prefs.edit().putBoolean(id, enabled).apply()
         _extensions.value = _extensions.value.map { if (it.id == id) it.copy(enabled = enabled) else it }
-        DiagnosticBuffer.log("ext", "$id ${if (enabled) "activée" else "désactivée"}")
+        DiagnosticRepository.log("ext", "$id ${if (enabled) "activée" else "désactivée"}")
     }
 
     fun remove(id: String) {
@@ -77,7 +83,7 @@ class ExtensionEngine(private val context: Context) {
         File(context.filesDir, "extensions/$id").deleteRecursively()
         prefs.edit().remove(id).apply()
         _extensions.value = _extensions.value.filterNot { it.id == id }
-        DiagnosticBuffer.log("ext", "Supprimée: ${target?.name ?: id}")
+        DiagnosticRepository.log("ext", "Supprimée: ${target?.name ?: id}")
     }
 
     fun activeExtensions(): List<InstalledExtension> =
@@ -94,9 +100,9 @@ class ExtensionEngine(private val context: Context) {
             if (File(target, "manifest.json").isFile) return@forEach
             try {
                 copyAssetDir(assetPath, target)
-                DiagnosticBuffer.log("ext", "Extension de démonstration installée: $dirName")
+                DiagnosticRepository.log("ext", "Extension de démonstration installée: $dirName")
             } catch (error: Exception) {
-                DiagnosticBuffer.log("ext", "Démo $dirName indisponible: ${error.message}")
+                DiagnosticRepository.log("ext", "Démo $dirName indisponible: ${error.message}")
             }
         }
     }

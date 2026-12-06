@@ -60,11 +60,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vibe.chrome.browser.BrowserViewModel
 import com.vibe.chrome.browser.Tab
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import com.vibe.chrome.extensions.ExtensionPopupSheet
 import com.vibe.chrome.extensions.ExtensionsScreen
 import com.vibe.chrome.extensions.InstalledExtension
-import com.vibe.chrome.ui.DiagnosticsScreen
+import com.vibe.chrome.ui.DiagnosticScreen
 import com.vibe.chrome.ui.DownloadsScreen
 import com.vibe.chrome.ui.SettingsScreen
 import com.vibe.chrome.ui.ThemeMode
@@ -112,8 +112,12 @@ fun VibeChromeApp(viewModel: BrowserViewModel, onThemeChanged: () -> Unit) {
             onOpenOptions = { optionsExtension = it }
         )
         Screen.DOWNLOADS -> DownloadsScreen(viewModel.downloads)
-        Screen.SETTINGS -> SettingsScreen(viewModel.settings, onThemeChanged = onThemeChanged)
-        Screen.DIAGNOSTICS -> DiagnosticsScreen()
+        Screen.SETTINGS -> SettingsScreen(
+            settings = viewModel.settings,
+            onThemeChanged = onThemeChanged,
+            onOpenDiagnostic = { screen = Screen.DIAGNOSTICS }
+        )
+        Screen.DIAGNOSTICS -> DiagnosticScreen(viewModel)
     }
 
     if (screen != Screen.BROWSER) {
@@ -280,7 +284,7 @@ fun BrowserScreen(
         ) {
             IconButton(onClick = {
                 if (activeTab != null && !viewModel.goBack(activeTab.id)) {
-                    DiagnosticBuffer.log("browser", "Pas d'historique arrière")
+                    DiagnosticRepository.log("browser", "Pas d'historique arrière")
                 }
             }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour") }
             IconButton(onClick = {

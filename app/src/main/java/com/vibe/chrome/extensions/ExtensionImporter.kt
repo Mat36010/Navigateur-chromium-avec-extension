@@ -2,7 +2,9 @@ package com.vibe.chrome.extensions
 
 import android.content.Context
 import android.net.Uri
-import com.vibe.chrome.diagnostics.DiagnosticBuffer
+import com.vibe.chrome.diagnostics.DiagnosticCategory
+import com.vibe.chrome.diagnostics.DiagnosticLevel
+import com.vibe.chrome.diagnostics.DiagnosticRepository
 import java.io.File
 import java.io.FileOutputStream
 import java.security.MessageDigest
@@ -31,7 +33,11 @@ class ExtensionImporter(private val context: Context) {
                 tempFile.delete()
             }
         } catch (error: Exception) {
-            DiagnosticBuffer.log("ext", "Import échoué: ${error.message}")
+            DiagnosticRepository.log(
+                DiagnosticCategory.EXTENSION,
+                DiagnosticLevel.ERROR,
+                "Import échoué: ${error.message}"
+            )
             ImportResult.Failure(error.message ?: "Erreur d'import")
         }
     }
@@ -55,13 +61,17 @@ class ExtensionImporter(private val context: Context) {
                 staging.deleteRecursively()
             }
             val installed = parsed.copy(directory = finalDir.absolutePath)
-            DiagnosticBuffer.log(
+            DiagnosticRepository.log(
                 "ext",
                 "Import OK: ${installed.name} v${installed.version} (${installed.type}, id=${installed.id})"
             )
             ImportResult.Success(installed)
         } catch (error: Exception) {
-            DiagnosticBuffer.log("ext", "Import d'archive échoué: ${error.message}")
+            DiagnosticRepository.log(
+                DiagnosticCategory.EXTENSION,
+                DiagnosticLevel.ERROR,
+                "Import d'archive échoué: ${error.message}"
+            )
             ImportResult.Failure(error.message ?: "Archive invalide")
         }
     }
@@ -113,7 +123,7 @@ class ExtensionImporter(private val context: Context) {
     private fun safeTargetFile(targetDir: File, canonicalTarget: String, entryName: String): File? {
         val cleaned = entryName.replace('\\', '/')
         if (cleaned.contains("..") || cleaned.startsWith("/")) {
-            DiagnosticBuffer.log("ext", "Entrée dangereuse bloquée (Zip Slip): $entryName")
+            DiagnosticRepository.log("ext", "Entrée dangereuse bloquée (Zip Slip): $entryName")
             return null
         }
         val outFile = File(targetDir, cleaned)
@@ -121,7 +131,7 @@ class ExtensionImporter(private val context: Context) {
         return if (canonicalOut.startsWith(canonicalTarget) || canonicalOut == targetDir.canonicalPath) {
             outFile
         } else {
-            DiagnosticBuffer.log("ext", "Chhors cible bloqué (Zip Slip): $entryName")
+            DiagnosticRepository.log("ext", "Chhors cible bloqué (Zip Slip): $entryName")
             null
         }
     }

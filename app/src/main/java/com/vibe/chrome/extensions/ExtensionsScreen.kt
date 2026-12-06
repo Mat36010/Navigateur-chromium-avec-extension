@@ -214,7 +214,7 @@ private fun importDirectoryFromTree(viewModel: ExtensionEngine, context: android
         val manifest = File(staging, "manifest.json")
         if (!manifest.isFile) {
             staging.deleteRecursively()
-            com.vibe.chrome.diagnostics.DiagnosticBuffer.log("ext", "Import dossier: manifest.json introuvable")
+            com.vibe.chrome.diagnostics.DiagnosticRepository.log("ext", "Import dossier: manifest.json introuvable")
             return
         }
         val parsed = ManifestParser.parse(staging.absolutePath, manifest.readText(), true)
@@ -227,7 +227,7 @@ private fun importDirectoryFromTree(viewModel: ExtensionEngine, context: android
         val installed = parsed.copy(directory = finalDir.absolutePath, enabled = true)
         viewModel.registerImported(installed)
     } catch (error: Exception) {
-        com.vibe.chrome.diagnostics.DiagnosticBuffer.log("ext", "Import dossier échoué: ${error.message}")
+        com.vibe.chrome.diagnostics.DiagnosticRepository.log("ext", "Import dossier échoué: ${error.message}")
     }
 }
 
@@ -259,7 +259,7 @@ private fun copyTreeFromSaf(
                         outFile.outputStream().use { output -> input.copyTo(output) }
                     }
                 } catch (error: Exception) {
-                    com.vibe.chrome.diagnostics.DiagnosticBuffer.log("ext", "Fichier ignoré ($name): ${error.message}")
+                    com.vibe.chrome.diagnostics.DiagnosticRepository.log("ext", "Fichier ignoré ($name): ${error.message}")
                 }
             }
         }
