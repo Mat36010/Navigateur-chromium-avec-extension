@@ -36,6 +36,8 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
@@ -145,6 +147,42 @@ fun BrowserScreen(
                         browserVm = browserVm,
                         modifier = Modifier.align(Alignment.BottomCenter)
                     )
+                }
+            }
+
+            val downloads by appContext.downloadRepository.observeAll().collectAsState(initial = emptyList())
+            val activeDownload = downloads.firstOrNull { it.status == "EN_COURS" }
+            if (activeDownload != null) {
+                Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    activeDownload.fileName,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "${activeDownload.progress}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { activeDownload.progress / 100f },
+                                modifier = Modifier.fillMaxWidth().height(4.dp)
+                            )
+                        }
+                        TextButton(onClick = { mainVm.open(Screen.DOWNLOADS) }) {
+                            Text("Voir")
+                        }
+                    }
                 }
             }
 
@@ -298,6 +336,17 @@ fun ChromeOmnibox(
             )
         )
 
+        if (currentTab?.isPrivate == true) {
+            Text(
+                "Privé",
+                style = MaterialTheme.typography.labelSmall,
+                color = androidx.compose.ui.graphics.Color(0xFFC58AF9),
+                modifier = Modifier
+                    .background(androidx.compose.ui.graphics.Color(0xFF3B2E58), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
+            )
+        }
+
         if (browserSettings.homeButtonEnabled) {
             IconButton(onClick = { browserVm.goHome() }) {
                 Icon(Icons.Filled.Home, contentDescription = "Accueil")
@@ -390,11 +439,29 @@ private fun BrowserMenu(
     onPageInfo: () -> Unit
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-        DropdownMenuItem(text = { Text("Précédent") }, leadingIcon = { Icon(Icons.Filled.ArrowBack, contentDescription = null) }, onClick = { browserVm.goBack(); onDismiss() })
-        DropdownMenuItem(text = { Text("Suivant") }, leadingIcon = { Icon(Icons.Filled.ArrowForward, contentDescription = null) }, onClick = { browserVm.goForward(); onDismiss() })
-        DropdownMenuItem(text = { Text("Actualiser") }, leadingIcon = { Icon(Icons.Rounded.Refresh, contentDescription = null) }, onClick = { browserVm.reload(); onDismiss() })
-        DropdownMenuItem(text = { Text("Infos de la page") }, leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) }, onClick = { onDismiss(); onPageInfo() })
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
+        ) {
+            IconButton(onClick = { browserVm.goBack(); onDismiss() }) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Précédent")
+            }
+            IconButton(onClick = { browserVm.goForward(); onDismiss() }) {
+                Icon(Icons.Filled.ArrowForward, contentDescription = "Suivant")
+            }
+            IconButton(onClick = { browserVm.toggleBookmark(); onDismiss() }) {
+                Icon(
+                    if (bookmarked) Icons.Filled.Star else Icons.Filled.StarBorder,
+                    contentDescription = "Favori",
+                    tint = if (bookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(onClick = { browserVm.reload(); onDismiss() }) {
+                Icon(Icons.Rounded.Refresh, contentDescription = "Actualiser")
+            }
+        }
         androidx.compose.material3.HorizontalDivider()
+        DropdownMenuItem(text = { Text("Infos de la page") }, leadingIcon = { Icon(Icons.Filled.Info, contentDescription = null) }, onClick = { onDismiss(); onPageInfo() })
         DropdownMenuItem(text = { Text("Nouvel onglet") }, leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null) }, onClick = { browserVm.newTab(false); onDismiss() })
         DropdownMenuItem(text = { Text("Nouvel onglet de navigation privée") }, onClick = { browserVm.newTab(true); onDismiss() })
         DropdownMenuItem(text = { Text("Favoris") }, onClick = { onOpenScreen(Screen.BOOKMARKS); onDismiss() })

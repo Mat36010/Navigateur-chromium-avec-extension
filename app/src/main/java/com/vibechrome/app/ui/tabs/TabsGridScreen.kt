@@ -113,7 +113,7 @@ fun TabsGridScreen(
                     FilterChip(
                         selected = !showPrivate,
                         onClick = { showPrivate = false },
-                        label = { Text("Standard") },
+                        label = { Text("Standard (${tabs.count { !it.isPrivate }})") },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceVariant
                         )
@@ -121,7 +121,7 @@ fun TabsGridScreen(
                     FilterChip(
                         selected = showPrivate,
                         onClick = { showPrivate = true },
-                        label = { Text("Privé") },
+                        label = { Text("Privé (${tabs.count { it.isPrivate }})") },
                         leadingIcon = {
                             Icon(Icons.Filled.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
