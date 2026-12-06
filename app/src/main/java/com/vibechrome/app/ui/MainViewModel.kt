@@ -17,12 +17,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var popupExtensionId by mutableStateOf<String?>(null)
         private set
 
+    var pdfUrl by mutableStateOf<String?>(null)
+        private set
+
     fun open(target: Screen) {
         screen = target
     }
 
     fun backToBrowser() {
         screen = Screen.BROWSER
+        pdfUrl = null
     }
 
     fun openExtensionPopup(extId: String) {
@@ -36,6 +40,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun openUrlInNewTab(url: String) {
         app.tabManager.createTab(isPrivate = false, url = url)
         screen = Screen.BROWSER
+    }
+
+    fun openPdf(url: String) {
+        pdfUrl = url
+        screen = Screen.PDF
     }
 
     fun clearBrowsingData(history: Boolean, cookies: Boolean, cache: Boolean, since: Long) {

@@ -43,6 +43,18 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setDownloadWifiOnly(enabled: Boolean) = viewModelScope.launch { repository.setDownloadWifiOnly(enabled) }
     fun setSafeBrowsing(enabled: Boolean) = viewModelScope.launch { repository.setSafeBrowsing(enabled) }
     fun setAskDownloadLocation(enabled: Boolean) = viewModelScope.launch { repository.setAskDownloadLocation(enabled) }
+    fun setToolbarShortcut(value: String) = viewModelScope.launch { repository.setToolbarShortcut(value) }
+    fun setThirdPartyCookies(value: String) = viewModelScope.launch { repository.setThirdPartyCookies(value) }
+    fun setPreloadPages(value: String) = viewModelScope.launch { repository.setPreloadPages(value) }
+    fun setLockPrivateTabs(enabled: Boolean) = viewModelScope.launch { repository.setLockPrivateTabs(enabled) }
+    fun setJsOptimized(enabled: Boolean) = viewModelScope.launch { repository.setJsOptimized(enabled) }
+    fun setAutoCloseTabs(value: String) = viewModelScope.launch { repository.setAutoCloseTabs(value) }
+    fun setSecureDns(value: String) = viewModelScope.launch { repository.setSecureDns(value) }
+    fun setDownloadNotifications(enabled: Boolean) = viewModelScope.launch { repository.setDownloadNotifications(enabled) }
+    fun setPrivateTabNotifications(enabled: Boolean) = viewModelScope.launch { repository.setPrivateTabNotifications(enabled) }
+    fun runSecurityCheck() = viewModelScope.launch { repository.setSecurityCheckTime(System.currentTimeMillis()) }
+    fun addJsException(domain: String) = viewModelScope.launch { repository.addJsException(domain) }
+    fun removeJsException(domain: String) = viewModelScope.launch { repository.removeJsException(domain) }
 
     fun addCustomEngine(name: String, template: String) =
         viewModelScope.launch { repository.addCustomEngine(name, template) }

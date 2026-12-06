@@ -47,6 +47,7 @@ class TabState(val id: Long, val isPrivate: Boolean) {
     var desktopMode by mutableStateOf(false)
     var findMatches by mutableStateOf(0)
     var findActive by mutableStateOf(0)
+    var lastActiveAt by mutableStateOf(System.currentTimeMillis())
     var webView: WebView? = null
 }
 
@@ -62,6 +63,11 @@ class TabManager(
     val tabs = mutableListOf<TabState>()
     var currentTabId by mutableStateOf<Long?>(null)
     var tabsVersion by mutableStateOf(0)
+    var fullscreenView by mutableStateOf<android.view.View?>(null)
+        private set
+    var pdfRequest by mutableStateOf<String?>(null)
+
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -87,7 +93,36 @@ class TabManager(
 
     fun selectTab(id: Long) {
         currentTabId = id
+        currentTab?.lastActiveAt = System.currentTimeMillis()
         tabsVersion++
+    }
+
+    fun pruneOldTabs() {
+        val mode = settingsProvider().autoCloseTabs
+        if (mode == "never") return
+        val maxAgeMs = if (mode == "day") 24L * 60 * 60 * 1000 else 7L * 24 * 60 * 60 * 1000
+        val now = System.currentTimeMillis()
+        tabs.filter { !it.isPrivate && it.id != currentTabId && now - it.lastActiveAt > maxAgeMs }
+            .forEach { tab ->
+                closeTab(tab.id)
+                DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Onglet inactif fermé : ${tab.url}")
+            }
+    }
+
+    fun exitFullscreenVideo() {
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        fullscreenView?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
+        fullscreenView = null
+    }
+
+    fun jsHardenedFor(url: String): Boolean {
+        val settings = settingsProvider()
+        if (settings.jsOptimized) return false
+        val host = runCatching { java.net.URI(url).host?.lowercase() }.getOrNull() ?: return !settings.jsOptimized
+        return settings.jsExceptions.none { exception -> host == exception || host.endsWith(".$exception") }
     }
 
     fun closeTab(id: Long) {
@@ -146,9 +181,12 @@ class TabManager(
         }
         if (!tab.isPrivate) {
             CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(webView, thirdPartyAllowed(settings))
         } else {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
         }
+        webView.settings.cacheMode = if (settings.preloadPages == "none")
+            WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
         webView.addJavascriptInterface(engine.bridge, "VibeChromeBridge")
         webView.webViewClient = createClient(tab)
         webView.webChromeClient = createChromeClient(tab)
@@ -183,6 +221,10 @@ class TabManager(
                     runCatching {
                         context.startActivity(Intent(Intent.ACTION_VIEW, request.url))
                     }
+                    return true
+                }
+                if (request.isForMainFrame && url.substringBefore('?').lowercase().endsWith(".pdf")) {
+                    pdfRequest = url
                     return true
                 }
                 val settings = settingsProvider()
@@ -320,6 +362,25 @@ class TabManager(
                     if (resources.isNotEmpty()) request.grant(resources.toTypedArray())
                     else request.deny()
                 }
+            }
+
+            override fun onShowCustomView(
+                view: android.view.View,
+                callback: CustomViewCallback
+            ) {
+                if (fullscreenView != null) {
+                    callback.onCustomViewHidden()
+                    return
+                }
+                fullscreenView = view
+                fullscreenCallback = callback
+                DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Vidéo plein écran activée")
+            }
+
+            override fun onHideCustomView() {
+                fullscreenView?.let { view -> (view.parent as? ViewGroup)?.removeView(view) }
+                fullscreenView = null
+                fullscreenCallback = null
             }
         }
     }
@@ -462,8 +523,23 @@ class TabManager(
                 }
                 setSafeBrowsingEnabled(settings.safeBrowsing)
             }
-            tab.webView?.let { CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled) }
+            tab.webView?.let { webView ->
+                if (!tab.isPrivate) {
+                    CookieManager.getInstance().setAcceptCookie(settings.cookiesEnabled)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(webView, thirdPartyAllowed(settings))
+                } else {
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false)
+                }
+                webView.settings.cacheMode = if (settings.preloadPages == "none")
+                    WebSettings.LOAD_NO_CACHE else WebSettings.LOAD_DEFAULT
+            }
         }
+    }
+
+    fun thirdPartyAllowed(settings: BrowserSettings): Boolean = when (settings.thirdPartyCookies) {
+        "allow" -> true
+        "block" -> false
+        else -> true
     }
 
     fun clearBrowsingData(history: Boolean, cookies: Boolean, cache: Boolean, since: Long) {

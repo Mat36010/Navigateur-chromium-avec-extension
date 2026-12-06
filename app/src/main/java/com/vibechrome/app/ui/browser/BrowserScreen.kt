@@ -4,9 +4,12 @@ import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -65,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -85,6 +90,7 @@ fun BrowserScreen(
     val currentTabId = browserVm.tabManager.currentTabId
     val tabsVersion = browserVm.tabManager.tabsVersion
     val currentTab = remember(currentTabId, tabsVersion) { browserVm.currentTab() }
+    val fullscreenView = browserVm.tabManager.fullscreenView
 
     LaunchedEffect(currentTab?.url) {
         browserVm.syncOmnibox()
@@ -97,11 +103,22 @@ fun BrowserScreen(
     BackHandler(enabled = true) {
         val activeTab = currentTab
         when {
+            browserVm.tabManager.fullscreenView != null -> browserVm.tabManager.exitFullscreenVideo()
             mainVm.screen != Screen.BROWSER -> mainVm.backToBrowser()
             mainVm.popupExtensionId != null -> mainVm.closeExtensionPopup()
             browserVm.findVisible -> browserVm.hideFind()
             activeTab?.webView?.canGoBack() == true -> activeTab.webView?.goBack()
         }
+    }
+
+    if (fullscreenView != null) {
+        Box(modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)) {
+            androidx.compose.ui.viewinterop.AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { fullscreenView }
+            )
+        }
+        return
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -240,6 +257,7 @@ fun ChromeOmnibox(
     val focusManager = LocalFocusManager.current
     val omniboxFocusRequester = remember { FocusRequester() }
     var pageInfoOpen by remember { mutableStateOf(false) }
+    val shortcut = browserSettings.toolbarShortcut
 
     LaunchedEffect(browserVm.omniboxFocusTick) {
         if (browserVm.omniboxFocusTick > 0) {
@@ -251,22 +269,51 @@ fun ChromeOmnibox(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = {
+                    browserVm.toggleAddressBarPosition()
+                })
+            }
             .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box {
-            IconButton(onClick = { onPuzzleToggle(!puzzleMenuOpen) }) {
-                Icon(Icons.Outlined.Extension, contentDescription = "Extensions")
-                if (extensions.value.any { it.enabled }) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .size(8.dp)
-                            .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
-                    )
+        when (shortcut) {
+            "new_tab" -> {
+                IconButton(onClick = { browserVm.newTab(false) }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Nouvel onglet")
                 }
             }
-            DropdownMenu(expanded = puzzleMenuOpen, onDismissRequest = { onPuzzleToggle(false) }) {
+            "share" -> {
+                IconButton(onClick = {
+                    val url = browserVm.currentTab()?.url ?: return@IconButton
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, url)
+                    }
+                    context.startActivity(android.content.Intent.createChooser(intent, "Partager la page"))
+                }) {
+                    Icon(Icons.Filled.Share, contentDescription = "Partager")
+                }
+            }
+            "home" -> {
+                IconButton(onClick = { browserVm.goHome() }) {
+                    Icon(Icons.Filled.Home, contentDescription = "Accueil")
+                }
+            }
+            else -> {
+                Box {
+                    IconButton(onClick = { onPuzzleToggle(!puzzleMenuOpen) }) {
+                        Icon(Icons.Outlined.Extension, contentDescription = "Extensions")
+                        if (extensions.value.any { it.enabled }) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .background(MaterialTheme.colorScheme.primary, androidx.compose.foundation.shape.CircleShape)
+                            )
+                        }
+                    }
+                    DropdownMenu(expanded = puzzleMenuOpen, onDismissRequest = { onPuzzleToggle(false) }) {
                 val list = extensions.value
                 if (list.isEmpty()) {
                     DropdownMenuItem(text = { Text("Aucune extension") }, onClick = { onPuzzleToggle(false) })
@@ -286,13 +333,15 @@ fun ChromeOmnibox(
                         }
                     )
                 }
-                DropdownMenuItem(
-                    text = { Text("Gérer les extensions") },
-                    onClick = {
-                        onPuzzleToggle(false)
-                        onOpenScreen(Screen.EXTENSIONS)
+                    DropdownMenuItem(
+                        text = { Text("Gérer les extensions") },
+                        onClick = {
+                            onPuzzleToggle(false)
+                            onOpenScreen(Screen.EXTENSIONS)
+                        }
+                    )
                     }
-                )
+                }
             }
         }
 
@@ -347,7 +396,7 @@ fun ChromeOmnibox(
             )
         }
 
-        if (browserSettings.homeButtonEnabled) {
+        if (browserSettings.homeButtonEnabled && shortcut != "home") {
             IconButton(onClick = { browserVm.goHome() }) {
                 Icon(Icons.Filled.Home, contentDescription = "Accueil")
             }

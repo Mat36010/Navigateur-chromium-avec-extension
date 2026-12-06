@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -88,7 +89,18 @@ data class BrowserSettings(
     val micAllowed: Boolean = false,
     val notificationsAllowed: Boolean = false,
     val downloadWifiOnly: Boolean = false,
-    val askDownloadLocation: Boolean = false
+    val askDownloadLocation: Boolean = false,
+    val toolbarShortcut: String = "extensions",
+    val thirdPartyCookies: String = "block_private",
+    val preloadPages: String = "standard",
+    val lockPrivateTabs: Boolean = false,
+    val jsOptimized: Boolean = true,
+    val jsExceptions: List<String> = emptyList(),
+    val autoCloseTabs: String = "never",
+    val secureDns: String = "auto",
+    val downloadNotifications: Boolean = true,
+    val privateTabNotifications: Boolean = false,
+    val securityCheckTime: Long = 0L
 ) {
     fun searchEngine(): SearchEngine =
         DefaultSearchEngines.all.firstOrNull { it.id == searchEngineId }
@@ -127,6 +139,17 @@ class SettingsRepository(private val context: Context) {
         val notifications = booleanPreferencesKey("notifications_allowed")
         val downloadWifiOnly = booleanPreferencesKey("download_wifi_only")
         val askDownloadLocation = booleanPreferencesKey("ask_download_location")
+        val toolbarShortcut = stringPreferencesKey("toolbar_shortcut")
+        val thirdPartyCookies = stringPreferencesKey("third_party_cookies")
+        val preloadPages = stringPreferencesKey("preload_pages")
+        val lockPrivateTabs = booleanPreferencesKey("lock_private_tabs")
+        val jsOptimized = booleanPreferencesKey("js_optimized")
+        val jsExceptions = stringPreferencesKey("js_exceptions")
+        val autoCloseTabs = stringPreferencesKey("auto_close_tabs")
+        val secureDns = stringPreferencesKey("secure_dns")
+        val downloadNotifications = booleanPreferencesKey("download_notifications")
+        val privateTabNotifications = booleanPreferencesKey("private_tab_notifications")
+        val securityCheckTime = longPreferencesKey("security_check_time")
     }
 
     val settings: Flow<BrowserSettings> = context.dataStore.data
@@ -159,7 +182,18 @@ class SettingsRepository(private val context: Context) {
             micAllowed = p[Keys.mic] ?: false,
             notificationsAllowed = p[Keys.notifications] ?: false,
             downloadWifiOnly = p[Keys.downloadWifiOnly] ?: false,
-            askDownloadLocation = p[Keys.askDownloadLocation] ?: false
+            askDownloadLocation = p[Keys.askDownloadLocation] ?: false,
+            toolbarShortcut = p[Keys.toolbarShortcut] ?: "extensions",
+            thirdPartyCookies = p[Keys.thirdPartyCookies] ?: "block_private",
+            preloadPages = p[Keys.preloadPages] ?: "standard",
+            lockPrivateTabs = p[Keys.lockPrivateTabs] ?: false,
+            jsOptimized = p[Keys.jsOptimized] ?: true,
+            jsExceptions = parseList(p[Keys.jsExceptions] ?: "[]"),
+            autoCloseTabs = p[Keys.autoCloseTabs] ?: "never",
+            secureDns = p[Keys.secureDns] ?: "auto",
+            downloadNotifications = p[Keys.downloadNotifications] ?: true,
+            privateTabNotifications = p[Keys.privateTabNotifications] ?: false,
+            securityCheckTime = p[Keys.securityCheckTime] ?: 0L
         )
     }
 
@@ -209,6 +243,42 @@ class SettingsRepository(private val context: Context) {
     suspend fun setDownloadWifiOnly(enabled: Boolean) = context.dataStore.edit { it[Keys.downloadWifiOnly] = enabled }
     suspend fun setSafeBrowsing(enabled: Boolean) = context.dataStore.edit { it[Keys.safeBrowsing] = enabled }
     suspend fun setAskDownloadLocation(enabled: Boolean) = context.dataStore.edit { it[Keys.askDownloadLocation] = enabled }
+
+    private fun parseList(json: String): List<String> = runCatching {
+        val arr = JSONArray(json)
+        (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+    }.getOrDefault(emptyList())
+
+    private fun listJson(items: List<String>): String {
+        val arr = JSONArray()
+        items.forEach { arr.put(it) }
+        return arr.toString()
+    }
+
+    suspend fun setToolbarShortcut(value: String) = context.dataStore.edit { it[Keys.toolbarShortcut] = value }
+    suspend fun setThirdPartyCookies(value: String) = context.dataStore.edit { it[Keys.thirdPartyCookies] = value }
+    suspend fun setPreloadPages(value: String) = context.dataStore.edit { it[Keys.preloadPages] = value }
+    suspend fun setLockPrivateTabs(enabled: Boolean) = context.dataStore.edit { it[Keys.lockPrivateTabs] = enabled }
+    suspend fun setJsOptimized(enabled: Boolean) = context.dataStore.edit { it[Keys.jsOptimized] = enabled }
+    suspend fun setAutoCloseTabs(value: String) = context.dataStore.edit { it[Keys.autoCloseTabs] = value }
+    suspend fun setSecureDns(value: String) = context.dataStore.edit { it[Keys.secureDns] = value }
+    suspend fun setDownloadNotifications(enabled: Boolean) = context.dataStore.edit { it[Keys.downloadNotifications] = enabled }
+    suspend fun setPrivateTabNotifications(enabled: Boolean) = context.dataStore.edit { it[Keys.privateTabNotifications] = enabled }
+    suspend fun setSecurityCheckTime(timeMs: Long) = context.dataStore.edit { it[Keys.securityCheckTime] = timeMs }
+
+    suspend fun addJsException(domain: String) {
+        val d = domain.trim().lowercase().removePrefix("https://").removePrefix("http://").trimEnd('/')
+        if (d.isBlank()) return
+        val existing = current().jsExceptions
+        if (existing.none { it == d }) {
+            context.dataStore.edit { it[Keys.jsExceptions] = listJson(existing + d) }
+        }
+    }
+
+    suspend fun removeJsException(domain: String) {
+        val existing = current().jsExceptions
+        context.dataStore.edit { it[Keys.jsExceptions] = listJson(existing.filterNot { e -> e == domain }) }
+    }
 
     suspend fun addCustomEngine(name: String, template: String) {
         val existing = current().customEngines

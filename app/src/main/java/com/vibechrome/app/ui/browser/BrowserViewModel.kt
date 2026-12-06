@@ -46,7 +46,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         if (tabManager.currentTab == null) {
             tabManager.createTab(isPrivate = false, url = tabManager.homeUrl())
         }
+        tabManager.pruneOldTabs()
         omniboxText = tabManager.currentTab?.url ?: ""
+    }
+
+    fun toggleAddressBarPosition() {
+        val current = settings.value.addressBarTop
+        viewModelScope.launch { app.settingsRepository.setAddressBarTop(!current) }
     }
 
     fun currentTab(): TabState? = tabManager.currentTab
