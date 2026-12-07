@@ -183,6 +183,14 @@ fun VibeChromeRoot() {
         val currentActivity = activity ?: return@LaunchedEffect
         runCatching {
             val transparent = android.graphics.Color.TRANSPARENT
+            val windowBg = if (darkTheme) {
+                android.graphics.Color.parseColor("#111318")
+            } else {
+                android.graphics.Color.WHITE
+            }
+            currentActivity.window.setBackgroundDrawable(
+                android.graphics.drawable.ColorDrawable(windowBg)
+            )
             currentActivity.enableEdgeToEdge(
                 statusBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
                 else SystemBarStyle.light(transparent, transparent),
