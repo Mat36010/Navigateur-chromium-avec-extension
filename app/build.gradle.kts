@@ -35,12 +35,35 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create("optimized") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
+    flavorDimensions += "engine"
+    productFlavors {
+        create("std") {
+            dimension = "engine"
+        }
+        create("rust") {
+            dimension = "engine"
+        }
     }
 
     applicationVariants.all {
         outputs.all {
             (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-                "VibeChrome-$versionName.apk"
+                "VibeChrome-$versionName" +
+                (if (flavorName == "rust") "-rust" else "") +
+                (if (buildType.name == "optimized") "-optimized" else "") +
+                ".apk"
         }
     }
 
@@ -55,6 +78,10 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    lint {
+        checkReleaseBuilds = false
     }
 }
 

@@ -4,6 +4,13 @@ import android.net.Uri
 
 class TrackerBlocker {
 
+    val engineName: String
+        get() = if (NativeTrackerFilter.available) {
+            runCatching { NativeTrackerFilter.nativeVersion() }.getOrDefault("rust")
+        } else {
+            "kotlin"
+        }
+
     private val blockedHosts = setOf(
         "doubleclick.net", "googlesyndication.com", "google-analytics.com",
         "googletagmanager.com", "googletagservices.com", "googleadservices.com",
@@ -25,6 +32,23 @@ class TrackerBlocker {
 
     fun shouldBlock(url: String, extraPatterns: List<String> = emptyList()): Boolean {
         val host = Uri.parse(url).host?.lowercase() ?: return false
+        if (NativeTrackerFilter.available) {
+            return runCatching {
+                NativeTrackerFilter.shouldBlock(
+                    url,
+                    host,
+                    extraPatterns.filter { it.isNotBlank() }.joinToString("\n")
+                )
+            }.getOrDefault(false)
+        }
+        return kotlinShouldBlock(url, host, extraPatterns)
+    }
+
+    private fun kotlinShouldBlock(
+        url: String,
+        host: String,
+        extraPatterns: List<String>
+    ): Boolean {
         blockedHosts.forEach { blocked ->
             if (host == blocked || host.endsWith(".$blocked")) return true
         }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -89,32 +90,47 @@ object UpdateChecker {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val handler = Handler(Looper.getMainLooper())
         val appContext = context.applicationContext
+        val deadline = android.os.SystemClock.elapsedRealtime() + 10 * 60_000L
 
         fun poll() {
-            val cursor = runCatching {
-                dm.query(DownloadManager.Query().setFilterById(downloadId))
-            }.getOrNull()
-            var done = false
-            if (cursor != null && cursor.moveToFirst()) {
-                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                when (status) {
-                    DownloadManager.STATUS_SUCCESSFUL -> {
-                        done = true
-                        openInstaller(appContext, info)
-                    }
-                    DownloadManager.STATUS_FAILED -> {
-                        done = true
-                        Toast.makeText(
-                            appContext,
-                            "Téléchargement de la mise à jour échoué — réessaie ou télécharge depuis le site",
-                            Toast.LENGTH_LONG
-                        ).show()
-                        openInBrowser(appContext, info.apkUrl)
+            val finished = runCatching {
+                val cursor = dm.query(DownloadManager.Query().setFilterById(downloadId))
+                var done = false
+                if (cursor != null && cursor.moveToFirst()) {
+                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    when (status) {
+                        DownloadManager.STATUS_SUCCESSFUL -> {
+                            done = true
+                            openInstaller(appContext, info)
+                        }
+                        DownloadManager.STATUS_FAILED -> {
+                            done = true
+                            Toast.makeText(
+                                appContext,
+                                "Téléchargement de la mise à jour échoué — réessaie ou télécharge depuis le site",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            openInBrowser(appContext, info.apkUrl)
+                        }
+                        DownloadManager.STATUS_PAUSED -> {
+                            if (SystemClock.elapsedRealtime() > deadline) {
+                                done = true
+                                Toast.makeText(
+                                    appContext,
+                                    "Téléchargement bloqué — ouvre la mise à jour depuis le site",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                openInBrowser(appContext, info.apkUrl)
+                            }
+                        }
                     }
                 }
+                cursor?.close()
+                done
+            }.getOrDefault(true)
+            if (!finished && SystemClock.elapsedRealtime() <= deadline) {
+                handler.postDelayed({ poll() }, 1000)
             }
-            cursor?.close()
-            if (!done) handler.postDelayed({ poll() }, 1000)
         }
         handler.postDelayed({ poll() }, 1000)
     }

@@ -107,7 +107,7 @@ suspend fun authenticatePrivateTabs(activity: FragmentActivity): Boolean =
 @Composable
 fun VibeChromeRoot() {
     val app = LocalContext.current.applicationContext as VibeChromeApp
-    val activity = LocalContext.current as FragmentActivity
+    val activity = LocalContext.current as? FragmentActivity
     val settingsVm: SettingsViewModel = viewModel()
     val mainVm: MainViewModel = viewModel()
     val browserVm: BrowserViewModel = viewModel()
@@ -162,8 +162,9 @@ fun VibeChromeRoot() {
     val privateLocked = settings.lockPrivateTabs && privateTabActive && !privateUnlocked
 
     LaunchedEffect(settings.lockPrivateTabs, app.tabManager.currentTabId) {
+        val currentActivity = activity ?: return@LaunchedEffect
         if (settings.lockPrivateTabs && privateTabActive) {
-            privateUnlocked = authenticatePrivateTabs(activity)
+            privateUnlocked = authenticatePrivateTabs(currentActivity)
         }
     }
 
@@ -174,13 +175,16 @@ fun VibeChromeRoot() {
     }
 
     LaunchedEffect(darkTheme) {
-        val transparent = android.graphics.Color.TRANSPARENT
-        activity.enableEdgeToEdge(
-            statusBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
-            else SystemBarStyle.light(transparent, transparent),
-            navigationBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
-            else SystemBarStyle.light(transparent, transparent)
-        )
+        val currentActivity = activity ?: return@LaunchedEffect
+        runCatching {
+            val transparent = android.graphics.Color.TRANSPARENT
+            currentActivity.enableEdgeToEdge(
+                statusBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
+                else SystemBarStyle.light(transparent, transparent),
+                navigationBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
+                else SystemBarStyle.light(transparent, transparent)
+            )
+        }
     }
 
     VibeChromeTheme(darkTheme = darkTheme) {
@@ -278,7 +282,8 @@ fun VibeChromeRoot() {
                     Spacer(Modifier.height(12.dp))
                     TextButton(onClick = {
                         scope.launch {
-                            if (authenticatePrivateTabs(activity)) privateUnlocked = true
+                            val currentActivity = activity ?: return@launch
+                            if (authenticatePrivateTabs(currentActivity)) privateUnlocked = true
                         }
                     }) {
                         Text("Déverrouiller")
