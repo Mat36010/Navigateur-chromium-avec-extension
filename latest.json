@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.8",
-  "versionCode": 24,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.8.apk",
-  "notes": "Anti-crash (poller de mise à jour protégé avec deadline), filtre de traqueurs natif Rust disponible (variante Rust), et variante optimisée R8 (2,2 Mo au lieu de 18,9 Mo)."
+  "versionName": "0.3.9",
+  "versionCode": 25,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.9.apk",
+  "notes": "Gestes Chrome Android complets : navigation par les bords avec bulle flottante, swipe d'onglets sur la barre d'adresse, swipe vertical vers la grille, menu contextuel par appui long, pull-to-refresh en haut de page, barre d'adresse escamotable au scroll, fermeture d'onglets par balayage avec annulation. Certificats Cloudflare gérés, cookies privés purgés, téléchargements propres."
 }
