@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.6",
-  "versionCode": 22,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.6.apk",
-  "notes": "Étape 4 : auto-réparation des extensions pré-packagées à chaque lancement (Vibe Dark Reader et Page Analyzer réinstallés si absents), bridge chrome.storage durci, testeur plus bavard sur les erreurs storage."
+  "versionName": "0.3.7",
+  "versionCode": 23,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.7.apk",
+  "notes": "Barre de statut visible dans le thème sombre, notification de téléchargement (permission demandée), et mise à jour : ouverture automatique de l'installeur à la fin du téléchargement."
 }
