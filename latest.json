@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.9",
-  "versionCode": 25,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.9.apk",
-  "notes": "Gestes Chrome Android complets : navigation par les bords avec bulle flottante, swipe d'onglets sur la barre d'adresse, swipe vertical vers la grille, menu contextuel par appui long, pull-to-refresh en haut de page, barre d'adresse escamotable au scroll, fermeture d'onglets par balayage avec annulation. Certificats Cloudflare gérés, cookies privés purgés, téléchargements propres."
+  "versionName": "0.3.10",
+  "versionCode": 26,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.10.apk",
+  "notes": "Correctif du crash \u00ab Can only use lower 16 bits for requestCode \u00bb \u00e0 l'import d'extensions (androidx.fragment 1.2.5 \u2192 1.8.5), s\u00e9curisation des lanceurs de fichiers, retrait de la variante optimis\u00e9e R8. Gestes Chrome Android complets, certificats Cloudflare, cookies priv\u00e9s purg\u00e9s, t\u00e9l\u00e9chargements propres."
 }
