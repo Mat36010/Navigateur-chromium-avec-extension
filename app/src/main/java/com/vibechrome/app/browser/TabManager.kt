@@ -49,6 +49,7 @@ class TabState(val id: Long, val isPrivate: Boolean) {
     var findActive by mutableStateOf(0)
     var lastActiveAt by mutableStateOf(System.currentTimeMillis())
     var webView: WebView? = null
+    val visitedHosts: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
 }
 
 class TabManager(
@@ -66,6 +67,11 @@ class TabManager(
     var fullscreenView by mutableStateOf<android.view.View?>(null)
         private set
     var pdfRequest by mutableStateOf<String?>(null)
+    var sslPrompt by mutableStateOf<SslPrompt?>(null)
+
+    data class SslPrompt(val host: String?, val url: String, val handler: android.webkit.SslErrorHandler)
+
+    private val trustedSslHosts = HashSet<String>()
 
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
 
@@ -92,9 +98,13 @@ class TabManager(
     }
 
     fun selectTab(id: Long) {
+        val previous = currentTab
         currentTabId = id
         currentTab?.lastActiveAt = System.currentTimeMillis()
         tabsVersion++
+        if (previous?.isPrivate == true && currentTab?.isPrivate != true && previous.visitedHosts.isNotEmpty()) {
+            clearCookiesForHosts(previous.visitedHosts)
+        }
     }
 
     fun pruneOldTabs() {
@@ -134,6 +144,9 @@ class TabManager(
             destroy()
         }
         tab.webView = null
+        if (tab.isPrivate && tab.visitedHosts.isNotEmpty()) {
+            clearCookiesForHosts(tab.visitedHosts)
+        }
         tabsVersion++
         if (currentTabId == id) {
             currentTabId = tabs.lastOrNull()?.id
@@ -200,7 +213,7 @@ class TabManager(
                     )
                     return@launch
                 }
-                downloadRepository.enqueue(url, contentDisposition, mimeType)
+                downloadRepository.enqueue(url, contentDisposition, mimeType, userAgent)
             }
         }
         webView.setFindListener { activeMatch, nbMatches, _ ->
@@ -239,6 +252,7 @@ class TabManager(
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 if (url == "about:blank") return
                 tab.url = url
+                if (tab.isPrivate) trackPrivateHost(tab, url)
                 tab.progress = 10
                 injectForPage(view, url, runAt = "document_start")
                 if (url.startsWith("http")) view.evaluateJavascript(EMBEDDED_BANNER_JS, null)
@@ -272,6 +286,9 @@ class TabManager(
             ): WebResourceResponse? {
                 val settings = settingsProvider()
                 val urlToCheck = request.url.toString()
+                if (urlToCheck.contains("/cdn-cgi/") || urlToCheck.contains("challenges.cloudflare.com")) {
+                    return null
+                }
                 val blocked = if (settings.trackerBlocking) {
                     blocker.shouldBlock(urlToCheck, engine.blockedUrlPatterns())
                 } else {
@@ -291,6 +308,7 @@ class TabManager(
                     DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Navigation : $url")
                 }
                 tab.url = url
+                if (tab.isPrivate) trackPrivateHost(tab, url)
                 tab.canGoBack = view.canGoBack()
                 tab.canGoForward = view.canGoForward()
             }
@@ -313,6 +331,26 @@ class TabManager(
                 if (request.isForMainFrame) {
                     DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.WARN, "HTTP ${errorResponse.statusCode} - ${request.url}")
                 }
+            }
+
+            override fun onReceivedSslError(
+                view: WebView,
+                handler: android.webkit.SslErrorHandler,
+                error: android.net.http.SslError
+            ) {
+                val host = runCatching {
+                    java.net.URI(error.url.ifBlank { tab.url }).host
+                }.getOrNull()
+                if (host != null && host in trustedSslHosts) {
+                    handler.proceed()
+                    return
+                }
+                sslPrompt = SslPrompt(host, error.url.ifBlank { tab.url }, handler)
+                DiagnosticLogger.log(
+                    DiagnosticCategory.WEBVIEW,
+                    DiagnosticLevel.WARN,
+                    "Erreur de certificat SSL (code ${error.primaryError}) : ${error.url}"
+                )
             }
 
             override fun onRenderProcessGone(
@@ -543,6 +581,53 @@ class TabManager(
         "allow" -> true
         "block" -> false
         else -> true
+    }
+
+    fun proceedSslPrompt(prompt: SslPrompt) {
+        prompt.host?.let { trustedSslHosts.add(it) }
+        sslPrompt = null
+        runCatching { prompt.handler.proceed() }
+        DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.WARN, "Certificat accepté manuellement : ${prompt.host ?: prompt.url}")
+    }
+
+    fun cancelSslPrompt(prompt: SslPrompt) {
+        sslPrompt = null
+        runCatching { prompt.handler.cancel() }
+    }
+
+    private fun trackPrivateHost(tab: TabState, url: String) {
+        if (!url.startsWith("http")) return
+        runCatching { java.net.URI(url).host?.lowercase() }.getOrNull()?.let { tab.visitedHosts.add(it) }
+    }
+
+    private fun clearCookiesForHosts(hosts: Collection<String>) {
+        if (hosts.isEmpty()) return
+        mainHandler.post {
+            val cm = CookieManager.getInstance()
+            var cleared = false
+            hosts.forEach { host ->
+                runCatching {
+                    val raw = cm.getCookie("https://$host/") ?: return@runCatching
+                    raw.split(";").forEach { cookie ->
+                        val name = cookie.trim().substringBefore('=')
+                        if (name.isNotBlank()) {
+                            cm.setCookie("https://$host/", "$name=; Max-Age=0; Path=/")
+                            cleared = true
+                        }
+                    }
+                }
+            }
+            if (cleared) cm.flush()
+            DiagnosticLogger.log(
+                DiagnosticCategory.WEBVIEW,
+                DiagnosticLevel.INFO,
+                "Cookies de navigation privée purgés (${hosts.size} hôtes)"
+            )
+        }
+    }
+
+    fun flushCookies() {
+        runCatching { CookieManager.getInstance().flush() }
     }
 
     fun clearBrowsingData(history: Boolean, cookies: Boolean, cache: Boolean, since: Long) {

@@ -21,14 +21,27 @@ class DownloadRepository(
 
     fun observeAll() = downloadDao.observeAll()
 
-    suspend fun enqueue(url: String, contentDisposition: String?, mimeType: String?): Long = withContext(Dispatchers.IO) {
-        val fileName = resolveFileName(url, contentDisposition)
+    suspend fun enqueue(
+        url: String,
+        contentDisposition: String?,
+        mimeType: String?,
+        userAgent: String? = null
+    ): Long = withContext(Dispatchers.IO) {
+        val fileName = uniqueFileName(resolveFileName(url, contentDisposition))
         val request = DownloadManager.Request(android.net.Uri.parse(url))
             .setTitle(fileName)
             .setDescription("Téléchargement VibeChrome")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setMimeType(mimeType ?: "application/octet-stream")
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+        runCatching {
+            android.webkit.CookieManager.getInstance().getCookie(url)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { request.addRequestHeader("Cookie", it) }
+        }
+        if (!userAgent.isNullOrBlank()) {
+            runCatching { request.addRequestHeader("User-Agent", userAgent) }
+        }
 
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val downloadId = try {
@@ -97,6 +110,20 @@ class DownloadRepository(
     }
 
     suspend fun delete(record: DownloadEntity) = downloadDao.deleteById(record.id)
+
+    private fun uniqueFileName(fileName: String): String {
+        val publicDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val dot = fileName.lastIndexOf('.')
+        val base = if (dot > 0) fileName.substring(0, dot) else fileName
+        val ext = if (dot > 0) fileName.substring(dot) else ""
+        var candidate = fileName
+        var index = 1
+        while (java.io.File(publicDir, candidate).exists() && index < 100) {
+            candidate = "$base ($index)$ext"
+            index++
+        }
+        return candidate
+    }
 
     private fun resolveFileName(url: String, contentDisposition: String?): String {
         contentDisposition?.let { cd ->

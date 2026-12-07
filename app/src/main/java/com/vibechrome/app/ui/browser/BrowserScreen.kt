@@ -3,7 +3,14 @@ package com.vibechrome.app.ui.browser
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,15 +36,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
@@ -56,6 +69,8 @@ import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -70,15 +85,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -95,6 +115,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.vibechrome.app.browser.TabState
 import com.vibechrome.app.ui.Screen
 import com.vibechrome.app.ui.extensions.ExtensionPopupSheet
+import kotlinx.coroutines.launch
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 @Composable
@@ -116,6 +137,32 @@ fun BrowserScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var puzzleMenuOpen by remember { mutableStateOf(false) }
     val appContext = LocalContext.current.applicationContext as com.vibechrome.app.VibeChromeApp
+
+    var webViewAtTop by remember(currentTabId) { mutableStateOf(true) }
+    var omniboxExpanded by remember { mutableStateOf(true) }
+    val scrollDownAccum = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val scrollUpAccum = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
+    LaunchedEffect(currentTabId) { omniboxExpanded = true }
+
+    fun onWebViewScrollChanged(atTop: Boolean, dy: Int) {
+        webViewAtTop = atTop
+        if (atTop) {
+            scrollDownAccum.intValue = 0
+            scrollUpAccum.intValue = 0
+            omniboxExpanded = true
+            return
+        }
+        if (dy > 0) {
+            scrollDownAccum.intValue += dy
+            scrollUpAccum.intValue = 0
+        } else if (dy < 0) {
+            scrollUpAccum.intValue -= dy
+            scrollDownAccum.intValue = 0
+        }
+        if (scrollDownAccum.intValue > 120) omniboxExpanded = false
+        if (scrollUpAccum.intValue > 60) omniboxExpanded = true
+    }
 
     BackHandler(enabled = true) {
         val activeTab = currentTab
@@ -141,17 +188,25 @@ fun BrowserScreen(
     Surface(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             if (settings.addressBarTop) {
-                ChromeOmnibox(
-                    browserVm = browserVm,
-                    currentTab = currentTab,
-                    menuOpen = menuOpen,
-                    onMenuToggle = { menuOpen = it },
-                    puzzleMenuOpen = puzzleMenuOpen,
-                    onPuzzleToggle = { puzzleMenuOpen = it },
-                    onOpenScreen = { mainVm.open(it) },
-                    onOpenExtensionPopup = { mainVm.openExtensionPopup(it) }
-                )
-                ProgressBarFor(currentTab)
+                AnimatedVisibility(
+                    visible = omniboxExpanded,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
+                ) {
+                    Column {
+                        ChromeOmnibox(
+                            browserVm = browserVm,
+                            currentTab = currentTab,
+                            menuOpen = menuOpen,
+                            onMenuToggle = { menuOpen = it },
+                            puzzleMenuOpen = puzzleMenuOpen,
+                            onPuzzleToggle = { puzzleMenuOpen = it },
+                            onOpenScreen = { mainVm.open(it) },
+                            onOpenExtensionPopup = { mainVm.openExtensionPopup(it) }
+                        )
+                        ProgressBarFor(currentTab)
+                    }
+                }
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -169,15 +224,21 @@ fun BrowserScreen(
                     LaunchedEffect(currentTab.progress) {
                         if (currentTab.progress >= 100) pullRefreshing = false
                     }
-                    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-                        isRefreshing = pullRefreshing,
-                        onRefresh = {
-                            pullRefreshing = true
-                            browserVm.reload()
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        WebViewHost(currentTab)
+                    if (webViewAtTop) {
+                        androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+                            isRefreshing = pullRefreshing,
+                            onRefresh = {
+                                pullRefreshing = true
+                                browserVm.reload()
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            WebViewHost(currentTab, ::onWebViewScrollChanged)
+                        }
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            WebViewHost(currentTab, ::onWebViewScrollChanged)
+                        }
                     }
                 } else {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -193,11 +254,16 @@ fun BrowserScreen(
                 if (currentTab != null && currentTab.url != com.vibechrome.app.browser.TabManager.START_PAGE_URL) {
                     EdgeGestureStrip(
                         gesture = EdgeGesture.BACK,
-                        onTrigger = { browserVm.goBack() },
+                        enabled = true,
+                        onTrigger = {
+                            val tab = currentTab
+                            if (tab?.webView?.canGoBack() == true) browserVm.goBack() else browserVm.goHome()
+                        },
                         modifier = Modifier.align(Alignment.CenterStart)
                     )
                     EdgeGestureStrip(
                         gesture = EdgeGesture.FORWARD,
+                        enabled = currentTab.canGoForward,
                         onTrigger = { browserVm.goForward() },
                         modifier = Modifier.align(Alignment.CenterEnd)
                     )
@@ -248,17 +314,25 @@ fun BrowserScreen(
             }
 
             if (!settings.addressBarTop) {
-                ProgressBarFor(currentTab)
-                ChromeOmnibox(
-                    browserVm = browserVm,
-                    currentTab = currentTab,
-                    menuOpen = menuOpen,
-                    onMenuToggle = { menuOpen = it },
-                    puzzleMenuOpen = puzzleMenuOpen,
-                    onPuzzleToggle = { puzzleMenuOpen = it },
-                    onOpenScreen = { mainVm.open(it) },
-                    onOpenExtensionPopup = { mainVm.openExtensionPopup(it) }
-                )
+                AnimatedVisibility(
+                    visible = omniboxExpanded,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
+                ) {
+                    Column {
+                        ProgressBarFor(currentTab)
+                        ChromeOmnibox(
+                            browserVm = browserVm,
+                            currentTab = currentTab,
+                            menuOpen = menuOpen,
+                            onMenuToggle = { menuOpen = it },
+                            puzzleMenuOpen = puzzleMenuOpen,
+                            onPuzzleToggle = { puzzleMenuOpen = it },
+                            onOpenScreen = { mainVm.open(it) },
+                            onOpenExtensionPopup = { mainVm.openExtensionPopup(it) }
+                        )
+                    }
+                }
             }
         }
     }
@@ -268,6 +342,30 @@ fun BrowserScreen(
             extensionId = extId,
             engine = appContext.extensionEngine,
             onDismiss = { mainVm.closeExtensionPopup() }
+        )
+    }
+
+    browserVm.tabManager.sslPrompt?.let { prompt ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { browserVm.tabManager.cancelSslPrompt(prompt) },
+            title = { Text("Avertissement de sécurité") },
+            text = {
+                Text(
+                    "Le certificat de sécurité de ${prompt.host ?: prompt.url} n'est pas valide " +
+                        "(expiré, nom de domaine incorrect ou autorité non approuvée). " +
+                        "Continuer peut exposer vos données."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { browserVm.tabManager.proceedSslPrompt(prompt) }) {
+                    Text("Continuer")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { browserVm.tabManager.cancelSslPrompt(prompt) }) {
+                    Text("Retour")
+                }
+            }
         )
     }
 }
@@ -311,32 +409,82 @@ fun ChromeOmnibox(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .pointerInput(Unit) {
-                detectTapGestures(onLongPress = {
-                    browserVm.toggleAddressBarPosition()
-                })
-            }
-            .pointerInput(Unit) {
-                var dragTotal = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { dragTotal = 0f },
-                    onDragEnd = {
-                        if (abs(dragTotal) > 80.dp.toPx()) {
-                            browserVm.switchTabRelative(if (dragTotal < 0) 1 else -1)
+    val haptics = LocalHapticFeedback.current
+    val omniboxScope = rememberCoroutineScope()
+    var omniboxMenuOpen by remember { mutableStateOf(false) }
+    var draggingPill by remember { mutableStateOf(false) }
+    var dragDir by remember { mutableStateOf(0) }
+    val pillOffset = remember { Animatable(0f) }
+
+    val tabsList = browserVm.tabManager.tabs
+    val currentIdx = tabsList.indexOfFirst { it.id == browserVm.tabManager.currentTabId }
+    val adjacentTab = if (currentIdx >= 0 && dragDir != 0 && tabsList.isNotEmpty()) {
+        val nextIdx = ((currentIdx + dragDir) % tabsList.size + tabsList.size) % tabsList.size
+        tabsList[nextIdx]
+    } else null
+
+    Box {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        omniboxMenuOpen = true
+                    })
+                }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var totalX = 0f
+                        var totalY = 0f
+                        var axis = 0
+                        draggingPill = false
+                        dragDir = 0
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            val dx = change.positionChange().x
+                            val dy = change.positionChange().y
+                            totalX += dx
+                            totalY += dy
+                            if (axis == 0 &&
+                                (abs(totalX) > viewConfiguration.touchSlop || abs(totalY) > viewConfiguration.touchSlop)
+                            ) {
+                                axis = if (abs(totalX) >= abs(totalY)) 1 else 2
+                                if (axis == 1) {
+                                    draggingPill = true
+                                    dragDir = if (totalX < 0) 1 else -1
+                                }
+                            }
+                            if (axis == 1) {
+                                omniboxScope.launch { pillOffset.snapTo(pillOffset.value + dx) }
+                                change.consume()
+                            }
+                            if (!change.pressed) break
+                        }
+                        if (axis == 1 && abs(totalX) > 80.dp.toPx()) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            browserVm.switchTabRelative(if (totalX < 0) 1 else -1)
+                        } else if (axis == 2 && abs(totalY) > 70.dp.toPx()) {
+                            val positionTop = browserSettings.addressBarTop
+                            val downward = totalY > 0
+                            if ((positionTop && downward) || (!positionTop && !downward)) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenScreen(Screen.TABS)
+                            }
+                        }
+                        draggingPill = false
+                        dragDir = 0
+                        omniboxScope.launch {
+                            pillOffset.animateTo(0f, spring(stiffness = Spring.StiffnessMediumLow))
                         }
                     }
-                ) { change, dragAmount ->
-                    dragTotal += dragAmount
-                    change.consume()
                 }
-            }
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
         when (shortcut) {
             "new_tab" -> {
                 IconButton(onClick = { browserVm.newTab(false) }) {
@@ -370,7 +518,8 @@ fun ChromeOmnibox(
         OutlinedTextField(
             value = if (omniboxEditing) browserVm.omniboxText else shortenUrl(browserVm.omniboxText),
             onValueChange = { browserVm.onOmniboxChange(it) },
-            modifier = Modifier.weight(1f).focusRequester(omniboxFocusRequester),
+            modifier = Modifier.weight(1f).focusRequester(omniboxFocusRequester)
+                .graphicsLayer { translationX = pillOffset.value },
             interactionSource = omniboxInteraction,
             singleLine = true,
             shape = RoundedCornerShape(50),
@@ -446,6 +595,89 @@ fun ChromeOmnibox(
                 extensionCount = extensions.value.size
             )
         }
+        }
+
+        if (draggingPill && adjacentTab != null && abs(pillOffset.value) > 60f) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 2.dp,
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (dragDir == 1) Icons.AutoMirrored.Rounded.ArrowForward else Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        adjacentTab.title.ifBlank { adjacentTab.url },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 200.dp)
+                    )
+                }
+            }
+        }
+
+        DropdownMenu(
+            expanded = omniboxMenuOpen,
+            onDismissRequest = { omniboxMenuOpen = false }
+        ) {
+            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                as android.content.ClipboardManager
+            val currentUrl = browserVm.currentTab()?.url.orEmpty()
+            DropdownMenuItem(
+                text = { Text("Copier le lien") },
+                leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = {
+                    if (currentUrl.isNotBlank()) {
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("url", currentUrl))
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        Toast.makeText(context, "Lien copié", Toast.LENGTH_SHORT).show()
+                    }
+                    omniboxMenuOpen = false
+                }
+            )
+            DropdownMenuItem(
+                text = { Text("Coller et ouvrir") },
+                leadingIcon = { Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = {
+                    val pasted = runCatching {
+                        clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                    }.getOrNull()
+                    if (pasted.isNullOrBlank()) {
+                        Toast.makeText(context, "Presse-papiers vide", Toast.LENGTH_SHORT).show()
+                    } else {
+                        focusManager.clearFocus()
+                        browserVm.openUrl(pasted)
+                    }
+                    omniboxMenuOpen = false
+                }
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (browserSettings.addressBarTop) "Déplacer la barre d'adresse en bas"
+                        else "Déplacer la barre d'adresse en haut"
+                    )
+                },
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+                onClick = {
+                    browserVm.toggleAddressBarPosition()
+                    omniboxMenuOpen = false
+                }
+            )
+        }
     }
 
     if (pageInfoOpen) {
@@ -478,45 +710,118 @@ private enum class EdgeGesture { BACK, FORWARD }
 @Composable
 private fun EdgeGestureStrip(
     gesture: EdgeGesture,
+    enabled: Boolean,
     onTrigger: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(18.dp)
-            .pointerInput(gesture) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    var total = 0f
-                    var active = false
-                    val threshold = 80.dp.toPx()
-                    while (true) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull() ?: break
-                        val dx = change.positionChange().x
-                        val dy = change.positionChange().y
-                        if (!active) {
-                            if (abs(dx) > viewConfiguration.touchSlop && abs(dx) >= abs(dy)) {
-                                active = true
-                            } else if (abs(dy) > viewConfiguration.touchSlop) {
-                                break
-                            }
-                        }
-                        if (active) {
-                            total += dx
-                            change.consume()
-                        }
-                        if (!change.pressed) break
+    val haptics = LocalHapticFeedback.current
+    var bubbleVisible by remember { mutableStateOf(false) }
+    var bubblePassed by remember { mutableStateOf(false) }
+    var bubbleX by remember { mutableFloatStateOf(0f) }
+    val bubbleScale = remember { Animatable(1f) }
+
+    LaunchedEffect(bubblePassed) {
+        if (bubblePassed) {
+            bubbleScale.snapTo(0.7f)
+            bubbleScale.animateTo(
+                1f,
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+            )
+        }
+    }
+
+    Box(modifier = modifier) {
+        if (bubbleVisible) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 3.dp,
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .align(if (gesture == EdgeGesture.BACK) Alignment.CenterStart else Alignment.CenterEnd)
+                    .graphicsLayer {
+                        translationX = bubbleX
+                        scaleX = bubbleScale.value
+                        scaleY = bubbleScale.value
+                        alpha = (abs(bubbleX) / 60f).coerceIn(0f, 1f)
                     }
-                    val triggered = when (gesture) {
-                        EdgeGesture.BACK -> total > threshold
-                        EdgeGesture.FORWARD -> total < -threshold
-                    }
-                    if (active && triggered) onTrigger()
+                    .size(44.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (gesture == EdgeGesture.BACK) {
+                            Icons.AutoMirrored.Rounded.ArrowBack
+                        } else {
+                            Icons.AutoMirrored.Rounded.ArrowForward
+                        },
+                        contentDescription = if (gesture == EdgeGesture.BACK) "Retour" else "Avancer",
+                        tint = if (bubblePassed) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
-    )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(28.dp)
+                .pointerInput(gesture, enabled) {
+                    if (!enabled) return@pointerInput
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        var total = 0f
+                        var active = false
+                        var passed = false
+                        bubbleVisible = false
+                        bubblePassed = false
+                        bubbleX = 0f
+                        val threshold = 80.dp.toPx()
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull() ?: break
+                            val dx = change.positionChange().x
+                            val dy = change.positionChange().y
+                            if (!active) {
+                                if (abs(dx) > viewConfiguration.touchSlop && abs(dx) >= abs(dy)) {
+                                    active = true
+                                    bubbleVisible = true
+                                } else if (abs(dy) > viewConfiguration.touchSlop) {
+                                    break
+                                }
+                            }
+                            if (active) {
+                                total += dx
+                                val progress = when (gesture) {
+                                    EdgeGesture.BACK -> total
+                                    EdgeGesture.FORWARD -> -total
+                                }.coerceAtLeast(0f)
+                                bubbleX = ((progress * 0.55f).coerceAtMost(140.dp.toPx()))
+                                    .let { if (gesture == EdgeGesture.BACK) it else -it }
+                                change.consume()
+                                if (!passed && progress >= threshold) {
+                                    passed = true
+                                    bubblePassed = true
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                } else if (passed && progress < threshold * 0.5f) {
+                                    passed = false
+                                    bubblePassed = false
+                                }
+                            }
+                            if (!change.pressed) break
+                        }
+                        bubbleVisible = false
+                        if (active && passed) {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onTrigger()
+                        }
+                    }
+                }
+        )
+    }
 }
 
 private fun shortenUrl(url: String): String = when {
@@ -693,27 +998,26 @@ private fun MenuRow(
 }
 
 @Composable
-private fun WebViewHost(tab: TabState) {
+private fun WebViewHost(tab: TabState, onScrollChange: (Boolean, Int) -> Unit) {
     AndroidView(
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
-            val webView = tab.webView
-            if (webView != null) {
-                (webView.parent as? ViewGroup)?.removeView(webView)
-                webView
-            } else {
-                (context.applicationContext as com.vibechrome.app.VibeChromeApp)
-                    .tabManager.ensureWebView(tab)
-            }
+            val webView = tab.webView ?: (context.applicationContext as com.vibechrome.app.VibeChromeApp)
+                .tabManager.ensureWebView(tab)
+            attachScrollListener(webView, onScrollChange)
+            webView
         },
         update = { view ->
-            (view.parent as? ViewGroup)?.let { parent ->
-                if (parent != view.rootView && view.layoutParams == null) {
-                    /* no-op: keep hierarchy stable */
-                }
-            }
+            attachScrollListener(view, onScrollChange)
         }
     )
+}
+
+private fun attachScrollListener(webView: WebView, onScrollChange: (Boolean, Int) -> Unit) {
+    (webView.parent as? ViewGroup)?.removeView(webView)
+    webView.setOnScrollChangeListener { v, _, scrollY, _, oldScrollY ->
+        onScrollChange(scrollY <= 0, scrollY - oldScrollY)
+    }
 }
 
 @Composable

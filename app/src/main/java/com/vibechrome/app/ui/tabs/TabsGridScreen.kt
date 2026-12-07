@@ -3,6 +3,7 @@ package com.vibechrome.app.ui.tabs
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,20 +30,29 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vibechrome.app.browser.TabState
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private val PrivateBg = Color(0xFF202124)
 private val PrivateCard = Color(0xFF2B2C2F)
@@ -55,9 +65,24 @@ fun TabsGridScreen(
     onSelect: (Long) -> Unit,
     onClose: (Long) -> Unit,
     onNewTab: (Boolean) -> Unit,
-    onCloseScreen: () -> Unit
+    onCloseScreen: () -> Unit,
+    onRestore: (TabState) -> Unit
 ) {
     var showPrivate by remember { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    fun closeWithUndo(tab: TabState) {
+        onClose(tab.id)
+        scope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = "Onglet fermé — ${tab.title.take(32)}",
+                actionLabel = "Annuler",
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) onRestore(tab)
+        }
+    }
 
     val visibleTabs = tabs.filter { it.isPrivate == showPrivate }
     val isPrivateTheme = showPrivate
@@ -68,6 +93,7 @@ fun TabsGridScreen(
         modifier = Modifier.fillMaxSize(),
         color = if (isPrivateTheme) PrivateBg else MaterialTheme.colorScheme.background
     ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 modifier = Modifier
@@ -150,11 +176,17 @@ fun TabsGridScreen(
                             isCurrent = tab.id == currentTabId,
                             isPrivateTheme = isPrivateTheme,
                             onSelect = { onSelect(tab.id) },
-                            onClose = { onClose(tab.id) }
+                            onClose = { closeWithUndo(tab) },
+                            onSwipeDismiss = { closeWithUndo(tab) }
                         )
                     }
                 }
             }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
         }
     }
 }
@@ -194,15 +226,30 @@ private fun TabCard(
     isCurrent: Boolean,
     isPrivateTheme: Boolean,
     onSelect: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onSwipeDismiss: () -> Unit
 ) {
     val cardColor = if (isPrivateTheme) PrivateCard else MaterialTheme.colorScheme.surfaceContainerLow
     val titleColor = if (isPrivateTheme) Color.White else MaterialTheme.colorScheme.onSurface
     val subColor = if (isPrivateTheme) Color(0xFF9AA0A6) else MaterialTheme.colorScheme.onSurfaceVariant
+    var swipeX by remember(tab.id) { mutableStateOf(0f) }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer { translationX = swipeX }
+            .pointerInput(tab.id) {
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        swipeX += dragAmount
+                    },
+                    onDragEnd = {
+                        if (abs(swipeX) > size.width * 0.45f) onSwipeDismiss() else swipeX = 0f
+                    },
+                    onDragCancel = { swipeX = 0f }
+                )
+            }
             .clickable(onClick = onSelect),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = cardColor),

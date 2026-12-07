@@ -74,6 +74,11 @@ class MainActivity : FragmentActivity() {
             VibeChromeRoot()
         }
     }
+
+    override fun onStop() {
+        super.onStop()
+        runCatching { android.webkit.CookieManager.getInstance().flush() }
+    }
 }
 
 suspend fun authenticatePrivateTabs(activity: FragmentActivity): Boolean =
@@ -230,7 +235,8 @@ fun VibeChromeRoot() {
                     onSelect = { browserVm.selectTab(it); mainVm.backToBrowser() },
                     onClose = { browserVm.closeTab(it) },
                     onNewTab = { browserVm.newTab(it); mainVm.backToBrowser() },
-                    onCloseScreen = { mainVm.backToBrowser() }
+                    onCloseScreen = { mainVm.backToBrowser() },
+                    onRestore = { browserVm.restoreTab(it) }
                 )
                 Screen.HISTORY -> HistoryScreen(
                     onClose = { mainVm.backToBrowser() },

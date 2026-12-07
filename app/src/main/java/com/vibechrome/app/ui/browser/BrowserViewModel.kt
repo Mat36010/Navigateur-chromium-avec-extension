@@ -94,6 +94,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         syncOmnibox()
     }
 
+    fun restoreTab(tab: TabState) {
+        val url = if (tab.url == TabManager.START_PAGE_URL || tab.url == "about:blank") null else tab.url
+        tabManager.createTab(isPrivate = tab.isPrivate, url = url)
+        syncOmnibox()
+    }
+
     fun switchTabRelative(offset: Int) {
         val tabs = tabManager.tabs
         if (tabs.isEmpty()) return
