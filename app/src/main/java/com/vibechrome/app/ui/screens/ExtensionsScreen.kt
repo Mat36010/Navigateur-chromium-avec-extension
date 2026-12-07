@@ -105,6 +105,24 @@ fun ExtensionsScreen(
         }
     }
 
+    fun launchImport() {
+        runCatching { importLauncher.launch(arrayOf("*/*")) }
+            .onFailure {
+                scope.launch {
+                    snackbar.showSnackbar("Impossible d\u2019ouvrir le s\u00e9lecteur de fichiers")
+                }
+            }
+    }
+
+    fun launchFolderImport() {
+        runCatching { folderLauncher.launch(null) }
+            .onFailure {
+                scope.launch {
+                    snackbar.showSnackbar("Impossible d\u2019ouvrir le s\u00e9lecteur de dossiers")
+                }
+            }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -116,7 +134,7 @@ fun ExtensionsScreen(
                     IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Fermer") }
                 },
                 actions = {
-                    IconButton(onClick = { folderLauncher.launch(null) }) {
+                    IconButton(onClick = { launchFolderImport() }) {
                         Icon(Icons.Filled.CreateNewFolder, contentDescription = "Importer un dossier")
                     }
                 }
@@ -125,7 +143,7 @@ fun ExtensionsScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { importLauncher.launch(arrayOf("*/*")) },
+                onClick = { launchImport() },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("Importer (.zip / .xpi)") }
             )
