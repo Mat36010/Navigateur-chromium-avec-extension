@@ -1,0 +1,9 @@
+{
+  "app": "VortexDroid",
+  "package": "com.vortex.droid",
+  "versionName": "1.2.7",
+  "versionCode": 22,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/vortexdroid/VortexDroid-v1.2.7-arm64-v8a-debug.apk",
+  "sha256": "b6fd402a7036f53bcc5ec7d3495e52f1cbbe6da287ffe37130b578d810b88d1b",
+  "notes": "Automatisation du root (mode Kernel) : module rootauto.rs, machine à états Idle/ResolvingKernel/InjectingRoot/Ready/Error, injection persistante après redémarrage de l'instance, replis su/chroot puis proot, logs [rootauto]."
+}
