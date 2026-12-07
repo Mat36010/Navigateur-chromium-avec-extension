@@ -1,0 +1,20 @@
+-ignorewarnings
+
+-dontwarn org.apache.thrift.**
+-dontwarn jogamp.**
+-dontwarn com.jogamp.**
+-dontwarn android.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.objectweb.asm.**
+-dontwarn org.slf4j.**
+-dontwarn org.apache.logging.**
+-dontwarn org.osgi.framework.**
+-dontwarn java.injected.**
+-keep class org.cef.** { *; }
+-keep class com.jetbrains.cef.** { *; }
+-keep class kotlinx.coroutines.swing.SwingDispatcherFactory { *; }
+-keepclassmembers class * extends androidx.compose.runtime.ComposableLambda { *; }
