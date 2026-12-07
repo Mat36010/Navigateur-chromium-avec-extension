@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.10",
-  "versionCode": 26,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.10.apk",
-  "notes": "Correctif du crash \u00ab Can only use lower 16 bits for requestCode \u00bb \u00e0 l'import d'extensions (androidx.fragment 1.2.5 \u2192 1.8.5), s\u00e9curisation des lanceurs de fichiers, retrait de la variante optimis\u00e9e R8. Gestes Chrome Android complets, certificats Cloudflare, cookies priv\u00e9s purg\u00e9s, t\u00e9l\u00e9chargements propres."
+  "versionName": "0.3.11",
+  "versionCode": 27,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.11.apk",
+  "notes": "Correctif dark mode : la marge de sécurité (barres système edge-to-edge) suit désormais le thème sombre (#111318). Publication du Windows Installer VibeChrome Desktop 1.0.0 (.msi)."
 }
