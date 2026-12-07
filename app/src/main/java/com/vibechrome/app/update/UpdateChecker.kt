@@ -2,12 +2,17 @@ package com.vibechrome.app.update
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
+import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -64,17 +69,84 @@ object UpdateChecker {
                 setTitle("VibeChrome-${info.versionName}.apk")
                 setDescription("Mise à jour de VibeChrome")
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "VibeChrome-${info.versionName}.apk")
+                setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, "VibeChrome-${info.versionName}.apk")
                 setMimeType("application/vnd.android.package-archive")
             }
-            dm.enqueue(request)
+            val downloadId = dm.enqueue(request)
             Toast.makeText(
                 context,
-                "Téléchargement de VibeChrome ${info.versionName} lancé",
-                Toast.LENGTH_SHORT
+                "Téléchargement de VibeChrome ${info.versionName} lancé — l'installation s'ouvrira à la fin",
+                Toast.LENGTH_LONG
             ).show()
+            observeAndInstall(context, info, downloadId)
         }.onFailure {
-            Toast.makeText(context, "Échec du téléchargement : ${it.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Échec du téléchargement : ${it.message}", Toast.LENGTH_LONG).show()
+            openInBrowser(context, info.apkUrl)
+        }
+    }
+
+    private fun observeAndInstall(context: Context, info: UpdateInfo, downloadId: Long) {
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val handler = Handler(Looper.getMainLooper())
+        val appContext = context.applicationContext
+
+        fun poll() {
+            val cursor = runCatching {
+                dm.query(DownloadManager.Query().setFilterById(downloadId))
+            }.getOrNull()
+            var done = false
+            if (cursor != null && cursor.moveToFirst()) {
+                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                when (status) {
+                    DownloadManager.STATUS_SUCCESSFUL -> {
+                        done = true
+                        openInstaller(appContext, info)
+                    }
+                    DownloadManager.STATUS_FAILED -> {
+                        done = true
+                        Toast.makeText(
+                            appContext,
+                            "Téléchargement de la mise à jour échoué — réessaie ou télécharge depuis le site",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openInBrowser(appContext, info.apkUrl)
+                    }
+                }
+            }
+            cursor?.close()
+            if (!done) handler.postDelayed({ poll() }, 1000)
+        }
+        handler.postDelayed({ poll() }, 1000)
+    }
+
+    private fun openInstaller(context: Context, info: UpdateInfo) {
+        runCatching {
+            val file = File(
+                context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS),
+                "VibeChrome-${info.versionName}.apk"
+            )
+            if (!file.isFile) error("APK introuvable : ${file.absolutePath}")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure {
+            Toast.makeText(
+                context,
+                "APK téléchargé — ouvre-le depuis les Téléchargements pour l'installer",
+                Toast.LENGTH_LONG
+            ).show()
+            openInBrowser(context, info.apkUrl)
+        }
+    }
+
+    private fun openInBrowser(context: Context, url: String) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.vibechrome.app
 
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -56,9 +57,19 @@ import kotlin.coroutines.resume
 
 class MainActivity : FragmentActivity() {
 
+    private val notifPermissionLauncher = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            notifPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
         setContent {
             VibeChromeRoot()
         }
@@ -160,6 +171,16 @@ fun VibeChromeRoot() {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
+    }
+
+    LaunchedEffect(darkTheme) {
+        val transparent = android.graphics.Color.TRANSPARENT
+        activity.enableEdgeToEdge(
+            statusBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
+            else SystemBarStyle.light(transparent, transparent),
+            navigationBarStyle = if (darkTheme) SystemBarStyle.dark(transparent)
+            else SystemBarStyle.light(transparent, transparent)
+        )
     }
 
     VibeChromeTheme(darkTheme = darkTheme) {
