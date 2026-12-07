@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.7",
-  "versionCode": 23,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.7.apk",
-  "notes": "Barre de statut visible dans le thème sombre, notification de téléchargement (permission demandée), et mise à jour : ouverture automatique de l'installeur à la fin du téléchargement."
+  "versionName": "0.3.8",
+  "versionCode": 24,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.8.apk",
+  "notes": "Anti-crash (poller de mise à jour protégé avec deadline), filtre de traqueurs natif Rust disponible (variante Rust), et variante optimisée R8 (2,2 Mo au lieu de 18,9 Mo)."
 }
