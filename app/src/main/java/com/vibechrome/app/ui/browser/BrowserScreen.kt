@@ -95,6 +95,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -105,6 +106,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -512,13 +514,28 @@ fun ChromeOmnibox(
 
         val omniboxInteraction = remember { MutableInteractionSource() }
         val omniboxEditing by omniboxInteraction.collectIsFocusedAsState()
+        // Valeur éditable de l'omnibox : permet de sélectionner tout le texte au focus
+        var omniboxValue by remember { mutableStateOf(TextFieldValue("")) }
 
         val isLoading = currentTab != null && currentTab.progress < 100
 
         OutlinedTextField(
-            value = if (omniboxEditing) browserVm.omniboxText else shortenUrl(browserVm.omniboxText),
-            onValueChange = { browserVm.onOmniboxChange(it) },
+            value = if (omniboxEditing) omniboxValue else TextFieldValue(shortenUrl(browserVm.omniboxText)),
+            onValueChange = {
+                omniboxValue = it
+                browserVm.onOmniboxChange(it.text)
+            },
             modifier = Modifier.weight(1f).focusRequester(omniboxFocusRequester)
+                .onFocusChanged { state ->
+                    if (state.isFocused) {
+                        // Au clic (ou focus programmatique) : tout le texte de la
+                        // barre d'adresse est sélectionné, comme dans Chrome Android.
+                        omniboxValue = TextFieldValue(
+                            browserVm.omniboxText,
+                            selection = androidx.compose.ui.text.TextRange(0, browserVm.omniboxText.length)
+                        )
+                    }
+                }
                 .graphicsLayer { translationX = pillOffset.value },
             interactionSource = omniboxInteraction,
             singleLine = true,
