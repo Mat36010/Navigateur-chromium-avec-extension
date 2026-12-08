@@ -117,6 +117,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.vibechrome.app.browser.TabState
 import com.vibechrome.app.ui.Screen
 import com.vibechrome.app.ui.extensions.ExtensionPopupSheet
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
@@ -516,6 +517,20 @@ fun ChromeOmnibox(
         val omniboxEditing by omniboxInteraction.collectIsFocusedAsState()
         // Valeur éditable de l'omnibox : permet de sélectionner tout le texte au focus
         var omniboxValue by remember { mutableStateOf(TextFieldValue("")) }
+        LaunchedEffect(omniboxEditing) {
+            if (omniboxEditing) {
+                // Un tap sur le champ repositionne le curseur APRÈS le focus et
+                // écrase la sélection posée dans onFocusChanged : on force donc
+                // la sélection complète juste après le tap (comme Chrome Android).
+                delay(150)
+                if (omniboxEditing) {
+                    omniboxValue = omniboxValue.copy(
+                        text = browserVm.omniboxText,
+                        selection = androidx.compose.ui.text.TextRange(0, browserVm.omniboxText.length)
+                    )
+                }
+            }
+        }
 
         val isLoading = currentTab != null && currentTab.progress < 100
 
