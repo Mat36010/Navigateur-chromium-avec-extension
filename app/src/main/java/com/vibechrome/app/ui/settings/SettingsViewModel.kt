@@ -26,6 +26,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setForceDark(enabled: Boolean) = viewModelScope.launch { repository.setForceDark(enabled) }
     fun setSearchEngine(id: String) = viewModelScope.launch { repository.setSearchEngine(id) }
     fun setTrackerBlocking(enabled: Boolean) = viewModelScope.launch { repository.setTrackerBlocking(enabled) }
+    fun setAdBlocking(enabled: Boolean) = viewModelScope.launch { repository.setAdBlocking(enabled) }
     fun setHttpsOnly(enabled: Boolean) = viewModelScope.launch { repository.setHttpsOnly(enabled) }
     fun setDoNotTrack(enabled: Boolean) = viewModelScope.launch { repository.setDoNotTrack(enabled) }
     fun setDesktopByDefault(enabled: Boolean) = viewModelScope.launch { repository.setDesktopByDefault(enabled) }

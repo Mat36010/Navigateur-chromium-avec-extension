@@ -18,6 +18,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -176,7 +177,7 @@ class TabManager(
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
-            setSupportMultipleWindows(false)
+            setSupportMultipleWindows(true)
             javaScriptCanOpenWindowsAutomatically = settings.popupsAllowed
             mediaPlaybackRequiresUserGesture = true
             allowFileAccess = true
@@ -295,8 +296,13 @@ class TabManager(
                     val patterns = engine.blockedUrlPatterns()
                     patterns.isNotEmpty() && blocker.shouldBlock(urlToCheck, patterns)
                 }
-                if (blocked) {
-                    DiagnosticLogger.log(DiagnosticCategory.NETWORK, DiagnosticLevel.WARN, "URL bloquée : $urlToCheck")
+                val adBlocked = settings.adBlocking &&
+                    AdBlockEngine.shouldBlock(urlToCheck, view.url, request.requestHeaders["Accept"])
+                if (blocked || adBlocked) {
+                    DiagnosticLogger.log(
+                        DiagnosticCategory.NETWORK, DiagnosticLevel.WARN,
+                        "URL bloquée${if (adBlocked && !blocked) " (pub)" else ""} : $urlToCheck"
+                    )
                     return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 }
                 return null
@@ -423,7 +429,50 @@ class TabManager(
                 fullscreenView = null
                 fullscreenCallback = null
             }
+
+            override fun onCreateWindow(
+                view: WebView,
+                isDialog: Boolean,
+                isUserGesture: Boolean,
+                resultMsg: android.os.Message
+            ): Boolean {
+                val parentUrl = view.url
+                // WebView temporaire jetable pour résoudre l'URL cible du pop-up
+                val temp = WebView(view.context)
+                temp.webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(
+                        v: WebView,
+                        request: WebResourceRequest
+                    ): Boolean {
+                        val target = request.url.toString()
+                        v.destroy()
+                        handlePopup(tab, parentUrl, target)
+                        return true
+                    }
+                }
+                (resultMsg.obj as? WebView.WebViewTransport)?.webView = temp
+                resultMsg.sendToTarget()
+                return true
+            }
         }
+    }
+
+    /**
+     * Traite une fenêtre pop-up : bloquée si elle pointe vers une source
+     * publicitaire/traqueur, sinon ouverte dans un nouvel onglet (comportement
+     * Chrome Android pour les liens target=_blank).
+     */
+    private fun handlePopup(parentTab: TabState, parentUrl: String?, url: String) {
+        if (AdBlockEngine.shouldBlockPopup(url, parentUrl)) {
+            DiagnosticLogger.log(DiagnosticCategory.WEBVIEW, DiagnosticLevel.INFO, "Pop-up bloqué : $url")
+            mainHandler.post {
+                runCatching {
+                    Toast.makeText(context, "Pop-up bloqué", Toast.LENGTH_SHORT).show()
+                }
+            }
+            return
+        }
+        scope.launch { createTab(isPrivate = parentTab.isPrivate, url = url) }
     }
 
     private fun dntHeaders(): Map<String, String> {

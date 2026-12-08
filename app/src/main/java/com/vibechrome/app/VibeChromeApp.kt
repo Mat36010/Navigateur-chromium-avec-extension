@@ -2,6 +2,7 @@ package com.vibechrome.app
 
 import android.app.Application
 import androidx.room.Room
+import com.vibechrome.app.browser.AdBlockEngine
 import com.vibechrome.app.browser.TabManager
 import com.vibechrome.app.diagnostics.DiagnosticLogger
 import com.vibechrome.app.browser.TrackerBlocker
@@ -54,6 +55,7 @@ class VibeChromeApp : Application() {
         super.onCreate()
         DiagnosticLogger.configure(maxEntries = 500)
         CrashReporter.install(this)
+        AdBlockEngine.initAsync(this)
         appScope.launch {
             settingsRepository.settings.collectLatest { latestSettings = it }
         }

@@ -656,8 +656,14 @@ private fun PrivacySection(
         }
         Spacer(Modifier.height(8.dp))
         SettingsCard {
-            SettingsSwitch("Blocage des traqueurs et publicités", settings.trackerBlocking) {
+            SettingsSwitch("Blocage des traqueurs", settings.trackerBlocking) {
                 settingsVm.setTrackerBlocking(it)
+            }
+            SettingsSwitch("Bloqueur de publicités uBlock (EasyList)", settings.adBlocking) {
+                settingsVm.setAdBlocking(it)
+            }
+            SettingsSwitch("Bloquer les fenêtres pop-up", !settings.popupsAllowed) {
+                settingsVm.setPopupsAllowed(!it)
             }
         }
         Spacer(Modifier.height(24.dp))

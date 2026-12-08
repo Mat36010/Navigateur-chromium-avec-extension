@@ -9,12 +9,18 @@ import com.vibechrome.app.data.db.DownloadEntity
 import com.vibechrome.app.data.db.HistoryEntity
 import com.vibechrome.app.extensions.model.ExtensionFormat
 import com.vibechrome.app.extensions.model.InstalledExtension
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class HistoryViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as VibeChromeApp
@@ -73,6 +79,54 @@ class ExtensionsViewModel(application: Application) : AndroidViewModel(applicati
             onResult(
                 result.isSuccess,
                 result.exceptionOrNull()?.message ?: result.getOrNull()?.name ?: ""
+            )
+        }
+    }
+
+    /**
+     * Télécharge et installe la dernière version officielle de uBlock Origin
+     * (build Chromium, GitHub gorhill/uBlock). Le filtrage réseau reste assuré
+     * par le bloqueur natif AdBlockEngine (EasyList) ; uBO apporte son popup,
+     * ses listes dynamiques et son interface.
+     */
+    fun installUblockOrigin(onResult: (Boolean, String) -> Unit) {
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val api = URL("https://api.github.com/repos/gorhill/uBlock/releases/latest")
+                    val conn = api.openConnection() as HttpURLConnection
+                    conn.connectTimeout = 10000
+                    conn.readTimeout = 10000
+                    conn.setRequestProperty("Accept", "application/vnd.github+json")
+                    val json = conn.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                    conn.disconnect()
+                    val assets = json.optJSONArray("assets") ?: error("Aucune version disponible")
+                    var zipUrl: String? = null
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name")
+                        if (name.endsWith(".chromium.zip")) {
+                            zipUrl = asset.optString("browser_download_url")
+                            break
+                        }
+                    }
+                    zipUrl ?: error("Build Chromium introuvable dans la dernière version")
+                    val zip = File(app.cacheDir, "ublock_origin.chromium.zip")
+                    val dl = URL(zipUrl).openConnection() as HttpURLConnection
+                    dl.connectTimeout = 10000
+                    dl.readTimeout = 60000
+                    dl.inputStream.use { input ->
+                        zip.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    dl.disconnect()
+                    val installed = app.extensionEngine.installFromUri(android.net.Uri.fromFile(zip))
+                    zip.delete()
+                    installed
+                }
+            }
+            onResult(
+                result.isSuccess,
+                result.exceptionOrNull()?.message ?: result.getOrNull()?.name ?: "uBlock Origin"
             )
         }
     }

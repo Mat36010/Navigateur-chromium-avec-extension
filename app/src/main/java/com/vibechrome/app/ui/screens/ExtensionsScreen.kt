@@ -123,6 +123,18 @@ fun ExtensionsScreen(
             }
     }
 
+    fun installUblock() {
+        scope.launch { snackbar.showSnackbar("Téléchargement de uBlock Origin…") }
+        vm.installUblockOrigin { success, message ->
+            scope.launch {
+                snackbar.showSnackbar(
+                    if (success) "Extension « $message » installée"
+                    else "Échec de l'installation de uBlock Origin : $message"
+                )
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -164,9 +176,12 @@ fun ExtensionsScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.height(16.dp))
+                UblockOriginCard(onInstall = { installUblock() })
             }
         } else {
             LazyColumn(modifier = Modifier.padding(padding)) {
+                item { UblockOriginCard(onInstall = { installUblock() }) }
                 items(extensions, key = { it.id }) { ext ->
                     ExtensionRow(
                         ext = ext,
@@ -176,6 +191,42 @@ fun ExtensionsScreen(
                         onOptions = { onOpenOptions(ext.id) }
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UblockOriginCard(onInstall: () -> Unit) {
+    androidx.compose.material3.ElevatedCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Outlined.Extension,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("uBlock Origin", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Bloqueur de publicités open source (gorhill). Le filtrage réseau EasyList est déjà actif nativement ; uBO ajoute son panneau et ses listes dynamiques.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            androidx.compose.material3.TextButton(onClick = onInstall) {
+                Text("Installer")
             }
         }
     }
