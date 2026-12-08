@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.14",
-  "versionCode": 30,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.14.apk",
-  "notes": "Nouveau : bloqueur de redirections publicitaires (3xx, JavaScript, meta-refresh), désactivable dans Paramètres → Sécurité."
+  "versionName": "0.3.15",
+  "versionCode": 31,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.15.apk",
+  "notes": "Barre d'adresse : tout le texte est sélectionné au clic, comme Chrome Android."
 }
