@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.12",
-  "versionCode": 28,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.12.apk",
-  "notes": "Bloqueur de publicités natif type uBlock (EasyList + EasyPrivacy, 109 000 règles) et bloqueur de fenêtres pop-up, activés par défaut. Installation de uBlock Origin en un appui dans Extensions."
+  "versionName": "0.3.13",
+  "versionCode": 29,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.13.apk",
+  "notes": "Correctif de crash : le bloqueur de publicités appelait WebView hors du thread principal (shouldInterceptRequest)."
 }
