@@ -34,9 +34,24 @@
   nav { display: flex; align-items: center; justify-content: space-between; height: 64px; }
   .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; }
   .logo svg { width: 28px; height: 28px; }
-  nav ul { display: flex; gap: 22px; list-style: none; }
-  nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
-  nav a:hover { color: var(--accent-soft); }
+  .menu-btn {
+    background: none; border: none; cursor: pointer;
+    display: flex; flex-direction: column; gap: 5px; padding: 12px 10px;
+  }
+  .menu-btn span {
+    display: block; width: 26px; height: 2px; border-radius: 2px;
+    background: var(--text); transition: transform .2s ease, opacity .2s ease;
+  }
+  .menu-btn.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .menu-btn.open span:nth-child(2) { opacity: 0; }
+  .menu-btn.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .nav-drawer {
+    display: none; flex-direction: column; padding: 8px 0 18px;
+    border-top: 1px solid var(--border);
+  }
+  .nav-drawer.open { display: flex; }
+  .nav-drawer a { color: var(--muted); text-decoration: none; font-size: 1.02rem; padding: 12px 4px; }
+  .nav-drawer a:hover { color: var(--accent-soft); }
 
   .hero { padding: 96px 0 72px; text-align: center; position: relative; overflow: hidden; }
   .hero::before {
@@ -115,20 +130,27 @@
         </svg>
         VibeBrowser
       </a>
-      <ul>
-        <li><a href="#features">Fonctionnalités</a></li>
-        <li><a href="#extensions">Extensions</a></li>
-        <li><a href="#roadmap">Roadmap</a></li>
-        <li><a href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">GitHub</a></li>
-      </ul>
+      <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
     </nav>
+    <div class="nav-drawer" id="navDrawer">
+      <a href="downloads.html">📥 Téléchargements</a>
+      <a href="#features">Fonctionnalités</a>
+      <a href="#extensions">Extensions</a>
+      <a href="#tester">Page de test</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="#archives">Archives</a>
+      <a href="vortexdroid/">VortexDroid — Instances Android</a>
+      <a href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">GitHub</a>
+    </div>
   </div>
 </header>
 
 <main>
   <div class="hero">
     <div class="container">
-      <span class="badge">🚧 En développement — Étape 1 validée</span>
+      <span class="badge">🚧 En développement — Étape 3 validée (moteur d’extensions opérationnel)</span>
       <h1>Un navigateur Android.<br><span class="grad">Vos extensions web, enfin.</span></h1>
       <p class="sub">
         VibeBrowser est un navigateur 100&nbsp;% natif (Kotlin + Jetpack Compose) construit sur
@@ -136,10 +158,11 @@
         avec la structure des extensions Chromium (<code>manifest.json</code> v3).
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="app-debug.apk" download>⬇️ Télécharger l'APK (v0.1.0)</a>
-        <a class="btn btn-secondary" href="https://github.com/Mat36010/Navigateur-chromium-avec-extension">Voir le code source</a>
-        <a class="btn btn-secondary" href="https://github.com/Mat36010/Navigateur-chromium-avec-extension/pull/1">Suivre la PR Étape 1</a>
+        <a class="btn btn-primary" href="VibeChrome-0.3.16.apk" download>⬇️ Télécharger l'APK (v0.3.16 — sélection de la barre d'adresse corrigée)</a>
+        <a class="btn btn-secondary" href="archives/VibeChrome-0.3.10-rust.apk" download>🚀 Version Rust (filtre traqueurs natif)</a>
       </div>
+        <div class="cta-row-extra" style="margin-top:10px"><a class="btn btn-secondary" href="VibeChrome-Desktop-1.0.0-windows-portable.zip" download>🖥️ VibeChrome Desktop 1.0.0 — Windows portable (x86-64 / ARM64)</a></div>
+        <div class="cta-row-extra" style="margin-top:10px"><a class="btn btn-secondary" href="VibeChrome-Desktop-1.0.0.msi" download>📦 VibeChrome Desktop 1.0.0 — Windows Installer (.msi)</a></div>
     </div>
   </div>
 
@@ -150,9 +173,9 @@
       <div class="grid">
         <div class="card"><div class="icon">🌐</div><h3>Moteur WebView complet</h3><p>JavaScript, DOM Storage, zoom, navigation interne&nbsp;: les liens ne quittent jamais le navigateur.</p></div>
         <div class="card"><div class="icon">🔍</div><h3>Barre d'adresse intelligente</h3><p>Saisissez une URL ou un terme de recherche&nbsp;: VibeBrowser détecte automatiquement et lance la recherche DuckDuckGo.</p></div>
-        <div class="card"><div class="icon">🗂️</div><h3>Multi-onglets</h3><p>Création, bascule et fermeture d'onglets avec liste et aperçu — à venir à l'étape 2.</p></div>
+        <div class="card"><div class="icon">🗂️</div><h3>Multi-onglets</h3><p>Grille d'onglets avec aperçu, fermeture individuelle et onglets de navigation privée séparés.</p></div>
         <div class="card"><div class="icon">🕵️</div><h3>Navigation privée</h3><p>Aucun historique ni cookie persistant en mode privé.</p></div>
-        <div class="card"><div class="icon">🛡️</div><h3>Blocage de traqueurs</h3><p>Interception des requêtes publicitaires et traqueurs via <code>shouldInterceptRequest</code>, avec liste d'hôtes configurable.</p></div>
+        <div class="card"><div class="icon">🛡️</div><h3>Blocage de traqueurs</h3><p>Interception des requêtes publicitaires et traqueurs via <code>shouldInterceptRequest</code>, avec règles d'extensions.</p></div>
         <div class="card"><div class="icon">🎨</div><h3>Material 3 dynamique</h3><p>Interface Jetpack Compose, thème clair/sombre et couleurs dynamiques Android&nbsp;12+.</p></div>
       </div>
     </div>
@@ -185,9 +208,59 @@
       <p class="section-sub">Le développement avance étape par étape.</p>
       <div class="roadmap">
         <div class="step"><div class="dot done">✓</div><div><h4>Étape 1 — Squelette compilable</h4><p>Gradle KTS, Material 3, MainActivity, barre d'adresse + WebView (DuckDuckGo par défaut).</p></div></div>
-        <div class="step"><div class="dot todo">2</div><div><h4>Étape 2 — Navigateur complet</h4><p>Multi-onglets, navigation privée, blocage de traqueurs.</p></div></div>
-        <div class="step"><div class="dot todo">3</div><div><h4>Étape 3 — Moteur d'extensions</h4><p>Import .zip, parsing manifest.json v3, écran de gestion, injection content_scripts.</p></div></div>
-        <div class="step"><div class="dot todo">4</div><div><h4>Étape 4 — Bridge chrome.* & popups</h4><p>Polyfill chrome.storage / runtime / tabs, popups dans ModalBottomSheet, extension de démonstration pré-packagée.</p></div></div>
+        <div class="step"><div class="dot done">✓</div><div><h4>Étape 2 — Interface Chrome & paramètres</h4><p>Omnibox style Chrome, multi-onglets, navigation privée, paramètres hiérarchisés, moteurs de recherche personnalisables, téléchargements.</p></div></div>
+        <div class="step"><div class="dot done">✓</div><div><h4>Étape 3 — Moteur d'extensions hybride (validée)</h4><p>Import .zip (Chrome MV3) et .xpi (Firefox), parsing manifest.json v3, écran de gestion, injection content_scripts, blocage de traqueurs vérifié par le testeur.</p></div></div>
+        <div class="step"><div class="dot todo">4</div><div><h4>Étape 4 — Fiabilisation des content scripts</h4><p>Bridge chrome.* / browser.* et popups déjà opérationnels ; reste à fiabiliser l’exécution des content scripts sur tous les sites (Vibe Dark Reader, Page Analyzer).</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tester">
+    <div class="container">
+      <h2>Page de test du navigateur</h2>
+      <p class="section-sub">Ouvre cette page dans VibeChrome pour vérifier en 30 secondes que le navigateur et ses extensions fonctionnent.</p>
+      <div class="card" style="max-width:640px;margin:0 auto;text-align:center">
+        <div class="icon">🧪</div>
+        <h3>Testeur VibeChrome</h3>
+        <p>Vérifie automatiquement : injection des extensions de démo (Vibe Dark Reader, Page Analyzer), bridge <code>chrome.*</code> / <code>browser.*</code>, <code>storage.local</code>, blocage des traqueurs (google-analytics, doubleclick), User-Agent, nettoyage des encarts publicitaires.</p>
+        <p style="margin-top:16px"><a class="btn btn-primary" href="test.html">🧪 Ouvrir la page de test</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="archives">
+    <div class="container">
+      <h2>Archives</h2>
+      <p class="section-sub">Les anciennes versions sont déplacées ici à chaque nouvelle version. La dernière version reste toujours le gros bouton en haut de page. <a href="downloads.html" style="color:var(--accent-soft)">Voir la page Téléchargements complète →</a></p>
+      <div class="grid">
+        <div class="card"><div class="icon">🖥️</div><h3>VibeChrome Desktop 1.0.0 (Windows portable)</h3><p>Nouveau portage Compose Multiplatform : vrai moteur Chromium (KCEF) téléchargé au premier lancement, multi-onglets, barre d’adresse (URL ou recherche DuckDuckGo), onglet Téléchargements fonctionnel (progression, ouverture du fichier/dossier, persistance). JRE Temurin 17 embarqué — fonctionne aussi sur Windows ARM64 via émulation x64. Fondations iOS compilées (framework VibeChromeKit, assemblage .ipa nécessitant un Mac). Désormais aussi disponible en Windows Installer : <a href="downloads.html">VibeChrome-Desktop-1.0.0.msi (~88 Mo)</a>.</p><p><a class="btn btn-secondary" href="VibeChrome-Desktop-1.0.0-windows-portable.zip" download>⬇️ VibeChrome-Desktop-1.0.0-windows-portable.zip (~91 Mo)</a></p></div>
+<div class="card"><div class="icon">🔧</div><h3>v0.3.16 — correctif barre d'adresse</h3><p>La sélection complète du texte au clic fonctionne désormais : le tap sur le champ repositionnait le curseur juste après le focus et écrasait la sélection. Corrigé dans la v0.3.16.</p><p><a class="btn btn-secondary" href="VibeChrome-0.3.16.apk" download>⬇️ VibeChrome-0.3.16.apk</a></p></div><div class="card"><div class="icon">📝</div><h3>v0.3.15 — barre d'adresse</h3><p>Un appui sur la barre d'adresse sélectionne désormais tout le texte d'un coup, comme Chrome Android — pratique pour saisir une nouvelle adresse ou recherche.</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.15.apk" download>⬇️ VibeChrome-0.3.15.apk</a></p></div><div class="card"><div class="icon">🛡️</div><h3>v0.3.14 — bloqueur de redirections</h3><p>Les redirections vers des domaines publicitaires ou traqueurs (3xx serveur, JavaScript, meta-refresh, liens de cloaking) sont bloquées, avec notification. Désactivable et réactivable dans Paramètres → Sécurité.</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.14.apk" download>⬇️ VibeChrome-0.3.14.apk</a></p></div><div class="card"><div class="icon">🐛</div><h3>v0.3.13 — correctif de crash</h3><p>Le bloqueur de publicités de la v0.3.12 appelait WebView hors du thread principal (crash à l'ouverture de pages). Corrigé : la v0.3.13 utilise désormais l'état de l'onglet, thread-safe.</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.13.apk" download>⬇️ VibeChrome-0.3.13.apk</a></p></div><div class="card"><div class="icon">🛡️</div><h3>v0.3.12 — uBlock intégré</h3><p>Bloqueur de publicités natif (EasyList + EasyPrivacy, 109 000 règles réseau) et bloqueur de fenêtres pop-up, activés par défaut et pilotables dans les Paramètres. uBlock Origin s'installe en un appui depuis l'écran Extensions.</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.12.apk" download>⬇️ VibeChrome-0.3.12.apk</a></p></div>
+<div class="card"><div class="icon">📦</div><h3>v0.3.11</h3><p>Correctif dark mode : la marge de sécurité (barres système edge-to-edge) suit désormais le thème sombre (#111318).</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.11.apk" download>⬇️ VibeChrome-0.3.11.apk</a></p></div>
+      <div class="card"><div class="icon">📦</div><h3>v0.3.10</h3><p>Correctif du crash « Can only use lower 16 bits for requestCode » à l’import d’extensions (androidx.fragment 1.2.5 → 1.8.5), sécurisation des lanceurs de fichiers, retrait de la variante optimisée R8.</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.10.apk" download>⬇️ VibeChrome-0.3.10.apk</a> <a class="btn btn-secondary" href="archives/VibeChrome-0.3.10-rust.apk" download>🚀 rust</a></p></div>
+<div class="card"><div class="icon">📦</div><h3>v0.3.9</h3><p>Gestes Chrome Android complets : navigation par les bords avec bulle élastique, swipe d’onglets sur l’omnibox, swipe vertical vers la grille, menu contextuel appui long, pull-to-refresh en haut de page, omnibox escamotable au scroll, fermeture d’onglets par balayage avec annulation. Certificats Cloudflare, cookies privés purgés, téléchargements propres.</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.9.apk" download>⬇️ VibeChrome-0.3.9.apk</a> <a class="btn btn-secondary" href="archives/VibeChrome-0.3.9-rust.apk" download>🚀 rust</a> <a class="btn btn-secondary" href="archives/VibeChrome-0.3.9-optimized.apk" download>⚡ optimisée</a></p></div>
+<div class="card"><div class="icon">📦</div><h3>v0.3.8</h3><p>Durcissement anti-crash (poller de mise à jour protégé), filtre de traqueurs natif Rust (variante Rust), variante optimisée R8 (18,9 → 2,2 Mo).</p><p><a class="btn btn-secondary" href="archives/VibeChrome-0.3.8.apk" download>⬇️ VibeChrome-0.3.8.apk</a> <a class="btn btn-secondary" href="archives/VibeChrome-0.3.8-optimized.apk" download>⚡ optimisée</a> <a class="btn btn-secondary" href="archives/VibeChrome-0.3.8-rust.apk" download>🚀 rust</a></p></div>
+<div class="card"><div class="icon">📦</div><h3>v0.3.7</h3><p>Barre de statut synchronisée avec le thème de l’app, permission notifications demandée au lancement, mise à jour : ouverture automatique de l’installeur (FileProvider).</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.7.apk" download>⬇️ app-debug-v0.3.7.apk</a></p></div>
+<div class="card"><div class="icon">📦</div><h3>v0.3.6</h3><p>Étape 4 : auto-réparation des extensions pré-packagées à chaque lancement, bridge chrome.storage durci, testeur détaillé.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.6.apk" download>⬇️ app-debug-v0.3.6.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.3.5</h3><p>Ré-ajout du glisser-pour-actualiser (pull-to-refresh) sur les pages web.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.5.apk" download>⬇️ app-debug-v0.3.5.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.3.4</h3><p>Recherche de mises à jour intégrée : manuelle dans Paramètres &gt; À propos, et vérification automatique au lancement avec téléchargement via DownloadManager.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.4.apk" download>⬇️ app-debug-v0.3.4.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.3.3</h3><p>Refonte UI complète selon la maquette : thème VibeChrome dédié (plus de couleur dynamique), pilule d'adresse, gestionnaire d'onglets Chrome, cartes Historique/Favoris/Téléchargements, bandeau de téléchargement.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.3.apk" download>⬇️ app-debug-v0.3.3.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.3.2</h3><p>Menu ⋮ refait en carte Chrome Android : panneau arrondi, bandeau d'actions rapides, badges réels (téléchargements, extensions).</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.2.apk" download>⬇️ app-debug-v0.3.2.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.3.1</h3><p>Retrait pull-to-refresh et bouton extensions, menu restructuré avec « Télécharger la page », actualités Google Discover intégrées, APK renommé.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.1.apk" download>⬇️ app-debug-v0.3.1.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.3.0</h3><p>Gestes Chrome (swipe bord retour/avancer, swipe omnibox onglets), moteurs Google Images/Actualités/Vidéos, entrée Découvrir dans le menu.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.3.0.apk" download>⬇️ app-debug-v0.3.0.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.12</h3><p>UA navigateur propre par défaut + masquage automatique des bandeaux « navigateur intégré » / « ouvrez dans l’app ».</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.12.apk" download>⬇️ app-debug-v0.2.12.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.11</h3><p>Accueil alternatif style Discover (Google) : logo, recherche, raccourcis et actualités Google Actualités en direct, sélectionnable dans les paramètres.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.11.apk" download>⬇️ app-debug-v0.2.11.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.10</h3><p>Omnibox vide sur la page d’accueil, exactement comme le NTP de Chrome (placeholder de recherche au lieu du pseudo-URL).</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.10.apk" download>⬇️ app-debug-v0.2.10.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.9</h3><p>Grosse refonte des Paramètres hiérarchisés, vidéo plein écran, lecteur PDF intégré, verrou biométrique privé, onglets auto-fermeture, JS durci avec exceptions.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.9.apk" download>⬇️ app-debug-v0.2.9.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.8</h3><p>Rattrapage d'injection des content scripts (+250 ms) et testeur auto-diagnostiqué (drapeaux, storage toujours rapporté).</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.8.apk" download>⬇️ app-debug-v0.2.8.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.7</h3><p>Menu à actions rapides, bandeau de téléchargement actif, badge navigation privée.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.7.apk" download>⬇️ app-debug-v0.2.7.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.6</h3><p>Interface polie façon Chrome : omnibox pilule, compteur d'onglets carré, grille d'onglets refondue.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.6.apk" download>⬇️ app-debug-v0.2.6.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.5</h3><p>Correctifs moteur d'extensions : bridge multi-extensions, injection document_start, page testeur.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.5.apk" download>⬇️ app-debug-v0.2.5.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.4</h3><p>Marges de sécurité (safeDrawingPadding) : plus de chevauchement avec la barre d'état.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.4.apk" download>⬇️ app-debug-v0.2.4.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.3</h3><p>Bouton Actualiser/Arrêter, pull-to-refresh, navigation sécurisée, téléchargements Wi-Fi.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.3.apk" download>⬇️ app-debug-v0.2.3.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.2</h3><p>Version automatique (version.properties), User-Agent navigateur propre, BuildInfo.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.2.apk" download>⬇️ app-debug-v0.2.2.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.1</h3><p>Page d'accueil style Chrome NTP, Google en moteur par défaut, recherche via l'omnibox.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.1.apk" download>⬇️ app-debug-v0.2.1.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.2.0</h3><p>Blocs A + B + C : interface style Chrome, paramètres complets, moteur d'extensions hybride, diagnostic.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.2.0.apk" download>⬇️ app-debug-v0.2.0.apk</a></p></div>
+        <div class="card"><div class="icon">📦</div><h3>v0.1.0</h3><p>Étape 1 : squelette compilable, omnibox et WebView DuckDuckGo.</p><p><a class="btn btn-secondary" href="archives/app-debug-v0.1.0.apk" download>⬇️ app-debug-v0.1.0.apk</a></p></div>
       </div>
     </div>
   </section>
@@ -200,5 +273,21 @@
   </div>
 </footer>
 
+<script>
+  const menuBtn = document.getElementById('menuBtn');
+  const navDrawer = document.getElementById('navDrawer');
+  menuBtn.addEventListener('click', () => {
+    const open = navDrawer.classList.toggle('open');
+    menuBtn.classList.toggle('open', open);
+    menuBtn.setAttribute('aria-expanded', String(open));
+  });
+  navDrawer.querySelectorAll('a').forEach(link => {
+    link.addEventListener('click', () => {
+      navDrawer.classList.remove('open');
+      menuBtn.classList.remove('open');
+      menuBtn.setAttribute('aria-expanded', 'false');
+    });
+  });
+</script>
 </body>
 </html>
