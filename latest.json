@@ -1,6 +1,6 @@
 {
-  "versionName": "0.3.13",
-  "versionCode": 29,
-  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.13.apk",
-  "notes": "Correctif de crash : le bloqueur de publicités appelait WebView hors du thread principal (shouldInterceptRequest)."
+  "versionName": "0.3.14",
+  "versionCode": 30,
+  "apkUrl": "https://mat36010.github.io/Navigateur-chromium-avec-extension/VibeChrome-0.3.14.apk",
+  "notes": "Nouveau : bloqueur de redirections publicitaires (3xx, JavaScript, meta-refresh), désactivable dans Paramètres → Sécurité."
 }
