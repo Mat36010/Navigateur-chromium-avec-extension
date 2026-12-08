@@ -662,6 +662,9 @@ private fun PrivacySection(
             SettingsSwitch("Bloqueur de publicités uBlock (EasyList)", settings.adBlocking) {
                 settingsVm.setAdBlocking(it)
             }
+            SettingsSwitch("Bloquer les redirections publicitaires", settings.redirectBlocking) {
+                settingsVm.setRedirectBlocking(it)
+            }
             SettingsSwitch("Bloquer les fenêtres pop-up", !settings.popupsAllowed) {
                 settingsVm.setPopupsAllowed(!it)
             }

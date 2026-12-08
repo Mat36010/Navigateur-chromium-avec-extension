@@ -77,6 +77,7 @@ data class BrowserSettings(
     val customEngines: List<SearchEngine> = emptyList(),
     val trackerBlocking: Boolean = true,
     val adBlocking: Boolean = true,
+    val redirectBlocking: Boolean = true,
     val safeBrowsing: Boolean = true,
     val httpsOnly: Boolean = false,
     val doNotTrack: Boolean = false,
@@ -128,6 +129,7 @@ class SettingsRepository(private val context: Context) {
         val customEngines = stringPreferencesKey("custom_engines")
         val trackerBlocking = booleanPreferencesKey("tracker_blocking")
         val adBlocking = booleanPreferencesKey("ad_blocking")
+        val redirectBlocking = booleanPreferencesKey("redirect_blocking")
         val safeBrowsing = booleanPreferencesKey("safe_browsing")
         val httpsOnly = booleanPreferencesKey("https_only")
         val doNotTrack = booleanPreferencesKey("do_not_track")
@@ -174,6 +176,7 @@ class SettingsRepository(private val context: Context) {
             customEngines = parseEngines(p[Keys.customEngines] ?: "[]"),
             trackerBlocking = p[Keys.trackerBlocking] ?: true,
             adBlocking = p[Keys.adBlocking] ?: true,
+            redirectBlocking = p[Keys.redirectBlocking] ?: true,
             safeBrowsing = p[Keys.safeBrowsing] ?: true,
             httpsOnly = p[Keys.httpsOnly] ?: false,
             doNotTrack = p[Keys.doNotTrack] ?: false,
@@ -236,6 +239,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setSearchEngine(id: String) = context.dataStore.edit { it[Keys.searchEngineId] = id }
     suspend fun setTrackerBlocking(enabled: Boolean) = context.dataStore.edit { it[Keys.trackerBlocking] = enabled }
     suspend fun setAdBlocking(enabled: Boolean) = context.dataStore.edit { it[Keys.adBlocking] = enabled }
+    suspend fun setRedirectBlocking(enabled: Boolean) = context.dataStore.edit { it[Keys.redirectBlocking] = enabled }
     suspend fun setHttpsOnly(enabled: Boolean) = context.dataStore.edit { it[Keys.httpsOnly] = enabled }
     suspend fun setDoNotTrack(enabled: Boolean) = context.dataStore.edit { it[Keys.doNotTrack] = enabled }
     suspend fun setDesktopByDefault(enabled: Boolean) = context.dataStore.edit { it[Keys.desktopByDefault] = enabled }

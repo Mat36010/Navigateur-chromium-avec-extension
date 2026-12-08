@@ -247,6 +247,21 @@ class TabManager(
                     view.loadUrl(upgraded, dntHeaders())
                     return true
                 }
+                // Bloqueur de redirections : annule toute navigation vers une source
+                // publicitaire/traqueur (redirections JavaScript, liens de cloaking,
+                // meta-refresh — les redirections serveur 3xx sont couvertes dans
+                // shouldInterceptRequest via request.isRedirect).
+                if (settings.redirectBlocking &&
+                    AdBlockEngine.shouldBlock(url, tab.url, request.requestHeaders["Accept"])
+                ) {
+                    DiagnosticLogger.log(DiagnosticCategory.NETWORK, DiagnosticLevel.WARN, "Redirection bloquée : $url")
+                    mainHandler.post {
+                        runCatching {
+                            Toast.makeText(context, "Redirection bloquée", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    return true
+                }
                 return false
             }
 
@@ -299,13 +314,26 @@ class TabManager(
                 // NB : shouldInterceptRequest tourne sur un thread d'arrière-plan —
                 // aucune méthode WebView (view.url…) ne doit être appelée ici.
                 // tab.url est un état Compose tenu à jour par les callbacks de page.
-                val adBlocked = settings.adBlocking &&
-                    AdBlockEngine.shouldBlock(urlToCheck, tab.url, request.requestHeaders["Accept"])
-                if (blocked || adBlocked) {
+                val adOrRedirect = AdBlockEngine.shouldBlock(urlToCheck, tab.url, request.requestHeaders["Accept"])
+                val adBlocked = settings.adBlocking && adOrRedirect
+                // request.isRedirect : la requête résulte d'une redirection serveur (3xx)
+                val redirectBlocked = settings.redirectBlocking && request.isRedirect && adOrRedirect
+                if (blocked || adBlocked || redirectBlocked) {
                     DiagnosticLogger.log(
                         DiagnosticCategory.NETWORK, DiagnosticLevel.WARN,
-                        "URL bloquée${if (adBlocked && !blocked) " (pub)" else ""} : $urlToCheck"
+                        "URL bloquée${if (redirectBlocked && !blocked && !adBlocked) " (redirection)" else if (adBlocked && !blocked) " (pub)" else ""} : $urlToCheck"
                     )
+                    if (redirectBlocked && request.isForMainFrame && !blocked && !adBlocked) {
+                        // Page principale redirigée vers une source publicitaire :
+                        // on rend une page d'information au lieu d'un contenu vide.
+                        val html = "<html><body style=\"font-family:sans-serif;background:#111318;color:#eee;\"" +
+                            " text=\"#eeeeee\"><p style=\"padding:24px\">🛡️ Redirection publicitaire bloquée." +
+                            " Appuyez sur Retour pour revenir à la page précédente.</p></body></html>"
+                        return WebResourceResponse(
+                            "text/html", "utf-8",
+                            java.io.ByteArrayInputStream(html.toByteArray(Charsets.UTF_8))
+                        )
+                    }
                     return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
                 }
                 return null
