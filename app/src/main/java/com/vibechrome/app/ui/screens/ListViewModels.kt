@@ -121,7 +121,7 @@ class ExtensionsViewModel(application: Application) : AndroidViewModel(applicati
                     dl.disconnect()
                     val installed = app.extensionEngine.installFromUri(android.net.Uri.fromFile(zip))
                     zip.delete()
-                    installed
+                    installed.getOrThrow()
                 }
             }
             onResult(
