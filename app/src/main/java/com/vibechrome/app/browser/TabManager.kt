@@ -296,8 +296,11 @@ class TabManager(
                     val patterns = engine.blockedUrlPatterns()
                     patterns.isNotEmpty() && blocker.shouldBlock(urlToCheck, patterns)
                 }
+                // NB : shouldInterceptRequest tourne sur un thread d'arrière-plan —
+                // aucune méthode WebView (view.url…) ne doit être appelée ici.
+                // tab.url est un état Compose tenu à jour par les callbacks de page.
                 val adBlocked = settings.adBlocking &&
-                    AdBlockEngine.shouldBlock(urlToCheck, view.url, request.requestHeaders["Accept"])
+                    AdBlockEngine.shouldBlock(urlToCheck, tab.url, request.requestHeaders["Accept"])
                 if (blocked || adBlocked) {
                     DiagnosticLogger.log(
                         DiagnosticCategory.NETWORK, DiagnosticLevel.WARN,
